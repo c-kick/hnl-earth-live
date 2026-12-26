@@ -66,7 +66,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 <p id="src"><span data-t="credClouds">Clouds: IR 10.8 µm geostationary mosaic</span>, © <a href="https://view.eumetsat.int">EUMETSAT</a>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
 </div>
 <div class="panel" id="ctl">
-<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="eu" data-t="eu">Europe</button></div>
+<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button></div>
 <div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button></div>
 </div>
 <div class="panel" id="probe" aria-live="off"></div>
@@ -76,7 +76,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
    Order: ?lang=nl or ?lang=en, then the visitor's choice, then the browser's language. */
 const TEXT={
 en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
-  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',eu:'Europe',clouds:'Clouds',air:'Atmosphere',lights:'City lights',
+  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',clouds:'Clouds',air:'Atmosphere',lights:'City lights',
   credClouds:'Clouds: IR 10.8 µm geostationary mosaic',credLand:'Land: NASA Blue Marble, December 2004. City lights and relief',credEnd:'adapted',
   canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
   noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
@@ -87,7 +87,7 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   updating:'Updating…',wait:t=>`Refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
-  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',eu:'Europa',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',
+  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',
   credClouds:'Wolken: geostationair IR-mozaïek (10,8 µm)',credLand:'Land: NASA Blue Marble, december 2004. Stadslichten en reliëf',credEnd:'bewerkt',
   canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
   noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
@@ -360,8 +360,9 @@ function size(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);const p=R.getPix
 addEventListener('resize',size);size();
 // Distance at which the globe with its atmosphere just fits, allowing for the off-centre placement in size()
 const fitDist=()=>{const room=CARD?Math.min(.94,W/H):W>640?Math.min(1,(1-2*shift())*W/H):Math.min(.94,W/H);return 1.0125/Math.sin(Math.atan(Math.tan(cam.fov*rad/2)*room*.95))};
-const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],eu:()=>[44,8]};
-function go(name,now){const [la,lo]=views[name](subsolar(Date.now())),to=dir(la,lo),r=name==='home'?fitDist():name==='eu'?2.7:4.1;home=name==='home';
+const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165]};
+function go(name,now){const [la,lo]=views[name](subsolar(Date.now())),to=dir(la,lo),r=name==='home'?fitDist():4.1;home=name==='home';
+  ctl._sphericalDelta.set(0,0,0); // drop leftover spin from a drag, or it pushes the view off target
   if(now||still.matches){cam.position.copy(to.multiplyScalar(r));ctl.update();drawn=0}
   else fly={a:cam.position.clone().normalize(),b:to,r0:cam.position.length(),r1:r,t:performance.now()}}
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
