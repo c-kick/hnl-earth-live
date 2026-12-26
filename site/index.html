@@ -13,7 +13,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 canvas:active{cursor:grabbing}
 :focus-visible{outline:2px solid var(--sun)}
 .panel{position:fixed;pointer-events:none;text-shadow:0 1px 6px #000,0 0 2px #000}
-#info{left:max(20px,env(safe-area-inset-left,0px));bottom:18px;width:min(350px,calc(100% - 40px))}
+#info{left:max(24px,env(safe-area-inset-left,0px));bottom:24px;width:min(350px,calc(100% - 48px))}
 #info::before{content:'';position:absolute;z-index:-1;inset:-50px -70px -40px -40px;background:radial-gradient(closest-side,#000a,#0008 55%,#0000)}
 h1{font-size:17px;font-weight:500;margin:0;color:var(--dim)}
 #clock{font-size:46px;line-height:1.05;font-weight:500;font-variant-numeric:tabular-nums;margin:0 0 8px}
@@ -27,44 +27,89 @@ dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
 button{pointer-events:auto;min-height:44px;padding:0 14px;font:500 15px/1 inherit;font-family:inherit;color:var(--ink);background:#0b1218b0;border:1px solid var(--line);border-radius:4px;cursor:pointer}
 button:hover{border-color:#fff8}
 button[aria-pressed=false]{color:#8b98a3;text-decoration:line-through}
-#probe{right:16px;bottom:18px;text-align:right;font-variant-numeric:tabular-nums}
+/* The Home Assistant app draws a settings button over the bottom right corner */
+#probe{right:24px;bottom:72px;text-align:right;font-variant-numeric:tabular-nums}
 #probe b{font-weight:500;display:block;font-size:18px}
-#act{display:flex;align-items:center;gap:12px;margin:10px 0 0}#act button{flex:none}#msg{font-size:14px;line-height:1.25}
+#act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}#act button{flex:none}#msg{font-size:14px;line-height:1.25;flex-basis:100%}#msg:empty{display:none}
+#ctl span{display:none}
 button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
-dialog{color:var(--ink);background:#0b1218;border:1px solid var(--line);border-radius:6px;padding:20px 22px;width:min(420px,calc(100% - 32px))}
-dialog::backdrop{background:#0009}dialog h2{font-size:22px;font-weight:500;margin:0 0 8px}dialog a{color:var(--sun)}dialog ol{padding-left:20px}dialog li{margin:12px 0}
-input[type=file]{font:inherit;font-size:16px;max-width:100%;min-height:44px;margin-top:6px}#err{color:var(--sun)}#err:empty{display:none}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
 @media(max-width:640px){#probe{bottom:auto;top:124px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
+/* Large screens: one sidebar on the left, the globe moves right (see WIDE in the script) */
+@media(min-width:900px) and (min-height:700px){
+#ctl{left:max(24px,env(safe-area-inset-left,0px));right:auto;top:22px;width:272px;align-items:stretch;gap:18px}
+#ctl div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ctl span{display:block;grid-column:1/-1;font-size:15px;line-height:1.2;color:var(--dim)}
+#ctl button,#act button{min-height:48px;font-size:17px}
+#ctl .layers{grid-template-columns:minmax(0,1fr);gap:0}
+.layers span{margin-bottom:4px}
+.layers button{display:flex;align-items:center;justify-content:space-between;padding:0 2px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;text-shadow:inherit}
+.layers button::after{content:'';width:42px;height:24px;border-radius:12px;background:radial-gradient(circle at 30px 12px,#0b1218 8px,#0000 9px) var(--sun)}
+.layers button[aria-pressed=false]{text-decoration:none}
+.layers button[aria-pressed=false]::after{background:radial-gradient(circle at 12px 12px,#8b98a3 8px,#0000 9px) #ffffff26}
+}
+@media(min-width:900px) and (min-height:700px) and (max-height:760px){
+#ctl{top:16px;gap:12px}#ctl button{min-height:44px}#ctl .layers button{min-height:40px}#clock{font-size:40px;margin-bottom:4px}
+}
 /* ?card: only the globe, the credits and the "clouds are old" warning */
 .card #ctl,.card #probe,.card #act,.card h1,.card #clock,.card dl,.card #info::before{display:none}
 .card #info{left:10px;right:10px;bottom:6px;width:auto;text-align:center}.card #src{font-size:11px;line-height:1.3;margin:0;opacity:.75}
 </style></head><body>
 <canvas id="c" tabindex="0" role="img" aria-label="3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom."></canvas>
-<div id="load">Loading Earth…</div>
+<div id="load" data-t="loading">Loading Earth…</div>
 <div class="panel" id="info">
-<h1>Earth right now</h1>
+<h1 data-t="title">Earth right now</h1>
 <p id="clock">--:--:-- <small>UTC</small></p>
-<dl><dt>Sun overhead at</dt><dd id="sub">–</dd><dt>Cloud scan</dt><dd id="scan">–</dd><dt>Cloud feed</dt><dd id="feed">–</dd><dt>Detail</dt><dd id="det">–</dd></dl>
+<dl><dt data-t="sunAt">Sun overhead at</dt><dd id="sub">–</dd><dt data-t="scan">Cloud scan</dt><dd id="scan">–</dd><dt data-t="feed">Cloud feed</dt><dd id="feed">–</dd><dt data-t="detail">Detail</dt><dd id="det">–</dd></dl>
 <p id="note"></p>
-<p id="act"><button id="tr">Refresh clouds</button> <span id="msg" role="status"></span></p>
-<p id="src">Clouds: IR 10.8 µm geostationary mosaic, © <a href="https://view.eumetsat.int">EUMETSAT</a>. Land: NASA Blue Marble, December 2004. City lights and relief: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, adapted.</p>
+<p id="act"><button id="tr">Refresh clouds</button> <button id="lang" lang="nl">Nederlands</button> <span id="msg" role="status"></span></p>
+<p id="src"><span data-t="credClouds">Clouds: IR 10.8 µm geostationary mosaic</span>, © <a href="https://view.eumetsat.int">EUMETSAT</a>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
 </div>
 <div class="panel" id="ctl">
-<div><button data-v="sun">Day side</button><button data-v="term">Terminator</button><button data-v="night">Night side</button><button data-v="eu">Europe</button></div>
-<div><button id="tc" aria-pressed="true">Clouds</button><button id="ta" aria-pressed="true">Atmosphere</button><button id="tl" aria-pressed="true">City lights</button></div>
+<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="eu" data-t="eu">Europe</button></div>
+<div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button></div>
 </div>
-<dialog id="imp"><h2>Load a newer cloud scan</h2>
-<p>Pages on claude.ai can't contact EUMETSAT, so fetching takes two steps here.</p>
-<ol><li><a id="get" target="_blank" rel="noreferrer">Open the <span id="when"></span> scan</a> and save the image.</li>
-<li><label for="pick">Load the saved image:</label> <input id="pick" type="file" accept="image/jpeg,image/png"></li></ol>
-<p id="err" role="alert"></p><button id="shut">Close</button></dialog>
 <div class="panel" id="probe" aria-live="off"></div>
 
 <script>
+/* ---------- Language ----------
+   Order: ?lang=nl or ?lang=en, then the visitor's choice, then the browser's language. */
+const TEXT={
+en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
+  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',eu:'Europe',clouds:'Clouds',air:'Atmosphere',lights:'City lights',
+  credClouds:'Clouds: IR 10.8 µm geostationary mosaic',credLand:'Land: NASA Blue Marble, December 2004. City lights and relief',credEnd:'adapted',
+  canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
+  noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
+  N:'N',S:'S',E:'E',W:'W',dot:'.',sep:', ',ago:a=>`${a} ago`,d:'d',h:'h',min:'min',
+  live:'Live from EUMETSAT',bundled:'Bundled scan',old:a=>`Clouds lag the sunlight: this scan is ${a} old.`,
+  det:(l,c)=>`Land ${l}, clouds ${c}`,per:' per pixel',sharp:(a,b)=>` (sharpening ${a}/${b})`,
+  sun:'Sun',st:['day','civil twilight','nautical twilight','astronomical twilight','night'],noData:'No reliable cloud data here',opac:n=>`Cloud opacity ${n}%`,
+  updating:'Updating…',wait:t=>`Refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
+  loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
+nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
+  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',eu:'Europa',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',
+  credClouds:'Wolken: geostationair IR-mozaïek (10,8 µm)',credLand:'Land: NASA Blue Marble, december 2004. Stadslichten en reliëf',credEnd:'bewerkt',
+  canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
+  noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
+  N:'NB',S:'ZB',E:'OL',W:'WL',dot:',',sep:' · ',ago:a=>`${a} geleden`,d:'d',h:'u',min:'min',
+  live:'Live van EUMETSAT',bundled:'Meegeleverde scan',old:a=>`De wolken lopen achter op het zonlicht: deze scan is ${a} oud.`,
+  det:(l,c)=>`Land ${l}, wolken ${c}`,per:' per pixel',sharp:(a,b)=>` (verscherpen ${a}/${b})`,
+  sun:'Zon',st:['dag','burgerlijke schemering','nautische schemering','astronomische schemering','nacht'],noData:'Hier geen betrouwbare wolkendata',opac:n=>`Wolkendichtheid ${n}%`,
+  updating:'Bijwerken…',wait:t=>`Verversen over ${t}`,refresh:'Wolken verversen',newest:t=>`Dit is al de nieuwste scan. De volgende is die van ${t}.`,checking:'EUMETSAT controleren…',
+  loadingScan:t=>`Scan van ${t} laden…`,shown:t=>`Je ziet nu de scan van ${t}.`,none:t=>`Nog geen nieuwere scan. De laatste van EUMETSAT is die van ${t}.`,failed:'EUMETSAT gaf geen goed antwoord. De huidige wolken blijven staan.'}};
+let L;
+function setLang(code){
+  L=TEXT[code];document.documentElement.lang=code;document.title=L.title;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L[e.dataset.t]);
+  document.getElementById('c').setAttribute('aria-label',L.canvas);
+  const b=document.getElementById('lang');b.textContent=L.other;b.lang=L.otherCode;
+}
+{let saved;try{saved=localStorage.getItem('earth-lang')}catch{}
+const ok=c=>c&&TEXT[c.slice(0,2).toLowerCase()]?c.slice(0,2).toLowerCase():0;
+setLang(ok(new URLSearchParams(location.search).get('lang'))||ok(saved)||ok(navigator.language)||'en')}
 // If start-up fails, say why instead of showing "Loading" forever
 {const fail=()=>{const e=document.getElementById('load');if(!e)return;let gl;try{gl=document.createElement('canvas').getContext('webgl2')}catch{}
-  e.textContent=gl?'The globe could not start. Reload to try again.':'This browser has no WebGL2, which the globe needs.'};
+  e.textContent=gl?L.noStart:L.noGl};
 addEventListener('error',fail);addEventListener('unhandledrejection',fail)}
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
@@ -306,13 +351,15 @@ x+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/
 post.frustumCulled=false;const pcam=new THREE.Camera,pscene=new THREE.Scene;pscene.add(post);
 
 /* ---------- View ---------- */
-let W=0,H=0,fly=null,drawn=0,home=false; // home: still at the start view, so refit on resizeconst still=matchMedia('(prefers-reduced-motion:reduce)');
+// home: still at the start view, so refit on resize
+let W=0,H=0,fly=null,drawn=0,home=false;const still=matchMedia('(prefers-reduced-motion:reduce)');
+const WIDE=matchMedia('(min-width:900px) and (min-height:700px)'),shift=()=>WIDE.matches?.1:.07; // keep in step with the CSS
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);const p=R.getPixelRatio();rt.setSize(W*p,H*p);cam.aspect=W/H;
   cam.fov=W<H?Math.min(60,2*Math.atan(Math.tan(16*rad)*H/W*.92)/rad):32;
-  CARD?cam.setViewOffset(W,H,0,H*.02,W,H):W>640?cam.setViewOffset(W,H,-W*.07,0,W,H):cam.setViewOffset(W,H,0,H*.03,W,H);cam.updateProjectionMatrix();drawn=0;if(home)go('home',true)}
+  CARD?cam.setViewOffset(W,H,0,H*.02,W,H):W>640?cam.setViewOffset(W,H,-W*shift(),0,W,H):cam.setViewOffset(W,H,0,H*.03,W,H);cam.updateProjectionMatrix();drawn=0;if(home)go('home',true)}
 addEventListener('resize',size);size();
 // Distance at which the globe with its atmosphere just fits, allowing for the off-centre placement in size()
-const fitDist=()=>{const room=CARD?Math.min(.94,W/H):W>640?Math.min(1,.86*W/H):Math.min(.94,W/H);return 1.0125/Math.sin(Math.atan(Math.tan(cam.fov*rad/2)*room*.95))};
+const fitDist=()=>{const room=CARD?Math.min(.94,W/H):W>640?Math.min(1,(1-2*shift())*W/H):Math.min(.94,W/H);return 1.0125/Math.sin(Math.atan(Math.tan(cam.fov*rad/2)*room*.95))};
 const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],eu:()=>[44,8]};
 function go(name,now){const [la,lo]=views[name](subsolar(Date.now())),to=dir(la,lo),r=name==='home'?fitDist():name==='eu'?2.7:4.1;home=name==='home';
   if(now||still.matches){cam.position.copy(to.multiplyScalar(r));ctl.update();drawn=0}
@@ -325,8 +372,8 @@ el.addEventListener('keydown',e=>{const s=new THREE.Spherical().setFromVector3(c
   e.preventDefault();fly=null;home=false;s.radius=Math.min(12,Math.max(1.25,s.radius));s.makeSafe();cam.position.setFromSpherical(s);ctl.update();drawn=0});
 
 /* ---------- Readouts ---------- */
-const deg=(v,p,n,d=1)=>Math.abs(v).toFixed(d)+'° '+(v<0?n:p),ll=(a,o)=>deg(a,'N','S')+', '+deg(o,'E','W');
-let scanAt=0,live=false,byHand=false,point=null;
+const num=(v,d=1)=>v.toFixed(d).replace('-','−').replace('.',L.dot),deg=(v,p,n)=>num(Math.abs(v))+'° '+(v<0?n:p),ll=(a,o)=>deg(a,L.N,L.S)+L.sep+deg(o,L.E,L.W);
+let scanAt=0,live=false,point=null;
 const ray=new THREE.Raycaster,ball=new THREE.Sphere(new THREE.Vector3,1);
 function probe(){
   if(!point){$('probe').textContent='';return}
@@ -334,32 +381,32 @@ function probe(){
   const q=ray.ray.intersectSphere(ball,new THREE.Vector3);if(!q){$('probe').textContent='';return}
   const la=Math.asin(q.y)/rad,lo=Math.atan2(-q.z,q.x)/rad,h=Math.asin(q.normalize().dot(sun))/rad;
   const x=Math.min(CW-1,(lo+180)/360*CW|0),y=Math.min(CH-1,(90-la)/180*CH|0),c=cloudAlpha?cloudAlpha[y*CW+x]/255:0;
-  const st=h>-.83?'day':h>-6?'civil twilight':h>-12?'nautical twilight':h>-18?'astronomical twilight':'night';
-  $('probe').innerHTML=`<b>${ll(la,lo)}</b>Sun ${h.toFixed(1).replace('-','−')}°, ${st}<br>`+(Math.abs(la)>75?'No reliable cloud data here':`Cloud opacity ${Math.round(c*100)}%`);
+  const st=L.st[h>-.83?0:h>-6?1:h>-12?2:h>-18?3:4];
+  $('probe').innerHTML=`<b>${ll(la,lo)}</b>${L.sun} ${num(h)}°, ${st}<br>`+(Math.abs(la)>75?L.noData:L.opac(Math.round(c*100)));
 }
 el.addEventListener('pointermove',e=>{point=[e.clientX,e.clientY];probe()});
 el.addEventListener('pointerdown',e=>{point=[e.clientX,e.clientY];probe()});
 el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){point=null;probe()}});
-const age=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=m/1440|0,h=(m%1440)/60|0;return d?`${d} d ${h} h`:h?`${h} h ${m%60} min`:`${m} min`};
+const age=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=m/1440|0,h=(m%1440)/60|0;return (d?`${d} ${L.d} ${h} ${L.h}`:h?`${h} ${L.h} ${m%60} ${L.min}`:`${m} ${L.min}`).replaceAll(' ','\u00a0')};
 function tick(){
   const now=Date.now(),d=new Date(now),s=subsolar(now);sun.copy(dir(s.lat,s.lon));
   $('clock').firstChild.data=d.toISOString().slice(11,19)+' ';$('sub').textContent=ll(s.lat,s.lon);
   if(scanAt){const t=new Date(scanAt);
-    $('scan').textContent=t.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+', '+t.toISOString().slice(11,16)+` UTC (${age(now-scanAt)} ago)`;
-    $('feed').textContent=live?'Live from EUMETSAT':byHand?'Loaded by hand':'Bundled scan';
-    $('note').textContent=now-scanAt>9*36e5?'Clouds lag the sunlight: this scan is '+age(now-scanAt)+' old.':''}
+    $('scan').textContent=t.toLocaleDateString(L===TEXT.nl?'nl-NL':'en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+', '+t.toISOString().slice(11,16)+` UTC (${L.ago(age(now-scanAt))})`;
+    $('feed').textContent=live?L.live:L.bundled;
+    $('note').textContent=now-scanAt>9*36e5?L.old(age(now-scanAt)):''}
   probe();button();
 }
-function setClouds(a,t,isLive){baseTex.image.data.set(a.base);baseTex.needsUpdate=true;cloudAlpha=a.out;scanAt=t;live=isLive;byHand=false;drawn=0;tick()}
+function setClouds(a,t,isLive){baseTex.image.data.set(a.base);baseTex.needsUpdate=true;cloudAlpha=a.out;scanAt=t;live=isLive;drawn=0;tick()}
 
 /* ---------- Background sharpening ---------- */
 const lite=(()=>{try{return sessionStorage.getItem('earth-lite')}catch{}})()||navigator.connection?.saveData||navigator.deviceMemory<=2;
 const phone=matchMedia('(pointer:coarse)').matches,work={};
 const fits=t=>t[0]<=maxTex&&!(lite&&t[0]>4096);
-const kmpp=w=>(40075/w).toFixed(w>4000?1:0)+' km';
+const kmpp=w=>num(40075/w,w>4000?1:0)+' km';
 function detail(){
   const p=Object.values(work).reduce((a,[d,n])=>[a[0]+d,a[1]+n],[0,0]);
-  $('det').textContent=`Land ${kmpp(uploads.day)}, clouds ${kmpp(uploads.cloud)}`+(p[1]?` (sharpening ${p[0]}/${p[1]})`:' per pixel');
+  $('det').textContent=L.det(kmpp(uploads.day),kmpp(uploads.cloud))+(p[1]?L.sharp(p[0],p[1]):L.per);
 }
 async function step(kind,spec,source){
   work[kind]=[0,spec[2]*spec[3]];detail();
@@ -379,68 +426,44 @@ async function sharpenClouds(){for(const t of TIER.cloud.slice(1)){if(!fits(t)||
    - image tiles are only downloaded when the scan time has changed or sharpening was cut short;
    - hidden tabs don't check. */
 const PERIOD=3*36e5,COOL=6e4,AUTO=6e5,hm=t=>new Date(t).toISOString().slice(11,16)+' UTC';
-let busy=false,blocked=false,coolUntil=0,timer=0,due=false,said=0;
+let busy=false,coolUntil=0,timer=0,due=false,said=0;
 const guard=(v)=>{try{if(v===undefined){const g=JSON.parse(localStorage.getItem('earth-guard'))||{};return {fails:+g.fails||0,until:Math.min(+g.until||0,Date.now()+36e5)}}localStorage.setItem('earth-guard',JSON.stringify(v))}catch{}return v||mem};
 const mem={fails:0,until:0};
 const waitMs=()=>Math.max(coolUntil,guard().until)-Date.now();
 const say=t=>{$('msg').textContent=t;said=Date.now()};
 function button(){const b=$('tr'),w=waitMs();
-  const off=busy||(!blocked&&w>0);if(b.disabled!==off)b.disabled=off;
-  const t=busy?'Updating…':off?`Refresh in ${w>9e4?Math.ceil(w/6e4)+' min':Math.ceil(w/1e3)+' s'}`:'Refresh clouds';if(b.textContent!==t)b.textContent=t;
+  const off=busy||w>0;if(b.disabled!==off)b.disabled=off;
+  const t=busy?L.updating:off?L.wait(w>9e4?Math.ceil(w/6e4)+' min':Math.ceil(w/1e3)+' s'):L.refresh;if(b.textContent!==t)b.textContent=t;
   if(said&&!busy&&Date.now()-said>2e4){$('msg').textContent='';said=0}}
-addEventListener('securitypolicyviolation',e=>{if(/eumetsat/.test(e.blockedURI))blocked=true});
 const isSharp=()=>uploads.cloud>=(cloudTop()?.[0]||0);
 async function locked(fn){if(busy)return;busy=true;button();try{return await fn()}finally{busy=false;button()}}
 const refresh=manual=>locked(async()=>{
   const note=t=>manual&&say(t);
-  if(blocked){if(manual)offerImport();return}
-  if(live&&isSharp()&&Date.now()<scanAt+PERIOD){note(`Already the newest scan. The next is for ${hm(scanAt+PERIOD)}.`);return}
+  if(live&&isSharp()&&Date.now()<scanAt+PERIOD){note(L.newest(hm(scanAt+PERIOD)));return}
   if(waitMs()>0)return;
-  note('Checking EUMETSAT…');
+  note(L.checking);
   try{
     const t=await liveTime();let a=null;
     if(t>scanAt){
-      note(`Loading the ${hm(t)} scan…`);
+      note(L.loadingScan(hm(t)));
       const quick=[2048,1024,1,1],blob=await liveTile(t,...quick)(0,0),bmp=await bitmap(blob);a=analyse(bmp);bmp.close();
       if(uploads.cloud<=2048||!cloudTop()){show('cloud',await build('cloud',quick,()=>blob));setClouds(a,t,true);a=null} // fresh beats sharp
     }else{live=live||t===scanAt;tick()}
     const top=cloudTop();
-    if(top&&(a||(t===scanAt&&!isSharp()))){const b=await step('cloud',top,liveTile(t,...top));show('cloud',b);if(a)setClouds(a,t,true);note(`Now showing the ${hm(t)} scan.`)}
-    else note(t>scanAt||a?`Now showing the ${hm(t)} scan.`:`No newer scan yet. EUMETSAT's latest is ${hm(t)}.`);
+    if(top&&(a||(t===scanAt&&!isSharp()))){const b=await step('cloud',top,liveTile(t,...top));show('cloud',b);if(a)setClouds(a,t,true);note(L.shown(hm(t)))}
+    else note(t>scanAt||a?L.shown(hm(t)):L.none(hm(t)));
     guard({fails:0,until:0});coolUntil=Date.now()+COOL;
   }catch(e){
-    await new Promise(r=>setTimeout(r)); // let the policy event arrive first
-    if(blocked){if(manual)offerImport();return}
     const g=guard(),fails=g.fails+1;
     guard({fails,until:Date.now()+Math.max(Math.min(COOL*2**(fails-1),9e5),Math.min(e.wait||0,36e5))});
-    note("EUMETSAT didn't answer properly. Keeping the current clouds.");
+    note(L.failed);
   }finally{detail();schedule()}
 });
-function schedule(){clearTimeout(timer);if(!blocked)timer=setTimeout(()=>{if(document.hidden)due=true;else refresh().then(schedule)},Math.max(AUTO,waitMs()+1e3))}
+function schedule(){clearTimeout(timer);timer=setTimeout(()=>{if(document.hidden)due=true;else refresh().then(schedule)},Math.max(AUTO,waitMs()+1e3))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&due){due=false;refresh().then(schedule)}});
 $('tr').onclick=()=>refresh(true);
+$('lang').onclick=()=>{const c=L.otherCode;setLang(c);try{localStorage.setItem('earth-lang',c)}catch{}$('msg').textContent='';if(uploads.day){tick();detail()}};
 
-/* ---------- Loading a scan by hand, where the page may not fetch ---------- */
-let offered=0;
-function offerImport(){
-  const t=Math.floor((Date.now()-2*36e5)/PERIOD)*PERIOD; // scans are online within about 2 h
-  if(t<=scanAt){say(`Already the newest scan. Try again after ${hm(scanAt+PERIOD+2*36e5)}.`);return}
-  offered=t;$('when').textContent=hm(t);$('err').textContent='';$('pick').value='';$('msg').textContent='';
-  $('get').href=`${WMS}wms?service=WMS&version=1.1.1&request=GetMap&layers=mumi:worldcloudmap_ir108&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/jpeg&time=${new Date(t).toISOString().slice(0,19)}Z`;
-  $('imp').showModal();
-}
-$('shut').onclick=()=>$('imp').close();
-$('pick').onchange=()=>{const f=$('pick').files[0];if(f)locked(async()=>{
-  try{
-    const b=await bitmap(f),{width:w,height:h}=b;
-    if(w!==2*h||w<1024||w>maxTex)throw new Error('That image has the wrong shape. Save the full map from step 1.');
-    const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.drawImage(b,0,0,64,32);const p=x.getImageData(0,0,64,32).data;
-    let pole=0,col=0;for(let i=0;i<p.length;i+=4){if(i<256)pole+=p[i]/64;col+=(Math.abs(p[i]-p[i+1])+Math.abs(p[i]-p[i+2]))/2048}
-    if(pole>30||col>8)throw new Error("That doesn't look like the infrared scan from step 1.");
-    const a=analyse(b);b.close();show('cloud',await build('cloud',[w,h,1,1],()=>f));setClouds(a,offered,false);byHand=true;tick();detail();
-    $('imp').close();say(`Now showing the ${hm(offered)} scan, until you reload.`);
-  }catch(e){$('err').textContent=/scan|shape/.test(e.message)?e.message:"That file couldn't be read as an image.";$('pick').value=''}
-})};
 // If the GPU gives up, come back once without the largest textures
 el.addEventListener('webglcontextlost',e=>{e.preventDefault();if(lite)return;try{sessionStorage.setItem('earth-lite','1');location.reload()}catch{}});
 
@@ -466,7 +489,7 @@ try{
   go('home',true);$('load').remove();detail();setInterval(tick,1000);frame();
   (async()=>{await sharpen('day').catch(()=>{});await sharpen('surf').catch(()=>{});await sharpen('night').catch(()=>{})})();
   (async()=>{await refresh();if(!live)await locked(()=>sharpenClouds().catch(()=>{}));schedule()})();
-}catch(e){$('load').textContent='The globe could not load ('+e.message+'). Reload to try again.'}
+}catch(e){$('load').textContent=L.noLoad(e.message)}
 
 /* ---------- Reload when a new version is deployed ----------
    version.json is written by the deploy. The page cache on GitHub Pages lasts 10 min, so the page is

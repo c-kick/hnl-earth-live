@@ -18,6 +18,17 @@ aspect_ratio: "1"
 
 `?card` hides the buttons and readouts and centres the globe. Leave it out for the full page. The credits stay visible, as the texture licence asks.
 
+In a Panel view, where the page has the whole screen, use the full page and leave out `?card`:
+
+```yaml
+type: iframe
+url: https://c-kick.github.io/hnl-earth-live/
+```
+
+## Language
+
+Dutch and English. The page follows the browser's language; the button next to **Refresh clouds** switches and is remembered per device. `?lang=nl` or `?lang=en` in the URL always wins. The texts are in `TEXT` in `site/index.html`.
+
 ## Updating
 
 Push to `main`; the workflow in `.github/workflows/pages.yml` deploys `site/` to GitHub Pages (**Settings > Pages > Source** must be **GitHub Actions**). It stamps the commit id into the page and into `version.json`. Open pages check that file every 5 minutes and when they become visible, and reload themselves once the new version is being served. A page that was touched in the last minute waits.
