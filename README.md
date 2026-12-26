@@ -1,0 +1,47 @@
+# Earth right now
+
+A three.js globe showing the Earth as it is lit at this moment, with live cloud cover. It starts centred on the Netherlands, fitted to the window.
+
+- **Sun:** computed in the browser every second.
+- **Clouds:** EUMETSAT's global infrared mosaic, one scan every 3 hours, fetched by the browser.
+- **Loading:** a small texture set first, then sharper ones in the background.
+
+Live at <https://c-kick.github.io/hnl-earth-live/>.
+
+## Home Assistant
+
+```yaml
+type: iframe
+url: https://c-kick.github.io/hnl-earth-live/?card
+aspect_ratio: "1"
+```
+
+`?card` hides the buttons and readouts and centres the globe. Leave it out for the full page. The credits stay visible, as the texture licence asks.
+
+## Updating
+
+Push to `main`; the workflow in `.github/workflows/pages.yml` deploys `site/` to GitHub Pages (**Settings > Pages > Source** must be **GitHub Actions**). It stamps the commit id into the page and into `version.json`. Open pages check that file every 5 minutes and when they become visible, and reload themselves once the new version is being served. A page that was touched in the last minute waits.
+
+## Run locally
+
+```sh
+python3 -m http.server -d site 8000
+```
+
+ES modules don't load from `file://`. The version check is off in local copies.
+
+## Changing the start view
+
+In `site/index.html`, edit `home:()=>[52.2,5.3]` (latitude, longitude).
+
+## What the browser contacts
+
+- `view.eumetsat.int` for clouds. If it can't be reached, the bundled scan is shown with its age.
+- `fonts.googleapis.com` and `fonts.gstatic.com` for the typeface. A system font is used if they are blocked.
+
+## Credits
+
+- Clouds: EUMETSAT. `site/t/cloud*.jpg` contain modified EUMETSAT imagery (scan of 26 December 2026, 09:00 UTC). See the [EUMETSAT data policy](https://www.eumetsat.int/media/45173).
+- Land: NASA Blue Marble Next Generation, December 2004.
+- City lights, relief and water mask: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0, through the three.js examples; resized and recombined.
+- [three.js](https://threejs.org) r180, MIT; licence in `site/vendor/three/LICENSE`.

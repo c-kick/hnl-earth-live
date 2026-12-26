@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Earth right now</title>
+<meta name="claude:search" content="A realistic 3D globe of the Earth as it is lit at this moment, drawn with three.js. The sun position, day and night line, twilight and city lights follow the clock; clouds come from EUMETSAT's global infrared satellite mosaic. It appears at once in low detail and sharpens while you watch. Drag to orbit, zoom, jump to views, and point anywhere to read sun elevation and cloud cover. Also known as a live earth, day-night map or satellite globe.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#eef3f7;--dim:#a9b7c3;--line:#ffffff2e;--sun:#ffd98a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:16px/1.4 "Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas:active{cursor:grabbing}
+:focus-visible{outline:2px solid var(--sun)}
+.panel{position:fixed;pointer-events:none;text-shadow:0 1px 6px #000,0 0 2px #000}
+#info{left:max(20px,env(safe-area-inset-left,0px));bottom:18px;width:min(350px,calc(100% - 40px))}
+#info::before{content:'';position:absolute;z-index:-1;inset:-50px -70px -40px -40px;background:radial-gradient(closest-side,#000a,#0008 55%,#0000)}
+h1{font-size:17px;font-weight:500;margin:0;color:var(--dim)}
+#clock{font-size:46px;line-height:1.05;font-weight:500;font-variant-numeric:tabular-nums;margin:0 0 8px}
+#clock small{font-size:17px;color:var(--dim);font-weight:400}
+dl{line-height:1.3;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 14px;margin:0}
+dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
+#note{color:var(--sun);margin:6px 0 0;font-size:14px}#note:empty{display:none}
+#src{color:var(--dim);font-size:13px;margin:8px 0 0}#src a{color:inherit;pointer-events:auto}
+#ctl{right:16px;top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#ctl div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+button{pointer-events:auto;min-height:44px;padding:0 14px;font:500 15px/1 inherit;font-family:inherit;color:var(--ink);background:#0b1218b0;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover{border-color:#fff8}
+button[aria-pressed=false]{color:#8b98a3;text-decoration:line-through}
+#probe{right:16px;bottom:18px;text-align:right;font-variant-numeric:tabular-nums}
+#probe b{font-weight:500;display:block;font-size:18px}
+#act{display:flex;align-items:center;gap:12px;margin:10px 0 0}#act button{flex:none}#msg{font-size:14px;line-height:1.25}
+button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
+dialog{color:var(--ink);background:#0b1218;border:1px solid var(--line);border-radius:6px;padding:20px 22px;width:min(420px,calc(100% - 32px))}
+dialog::backdrop{background:#0009}dialog h2{font-size:22px;font-weight:500;margin:0 0 8px}dialog a{color:var(--sun)}dialog ol{padding-left:20px}dialog li{margin:12px 0}
+input[type=file]{font:inherit;font-size:16px;max-width:100%;min-height:44px;margin-top:6px}#err{color:var(--sun)}#err:empty{display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
+@media(max-width:640px){#probe{bottom:auto;top:124px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
+/* ?card: only the globe, the credits and the "clouds are old" warning */
+.card #ctl,.card #probe,.card #act,.card h1,.card #clock,.card dl,.card #info::before{display:none}
+.card #info{left:10px;right:10px;bottom:6px;width:auto;text-align:center}.card #src{font-size:11px;line-height:1.3;margin:0;opacity:.75}
+</style></head><body>
+<canvas id="c" tabindex="0" role="img" aria-label="3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom."></canvas>
+<div id="load">Loading Earth…</div>
+<div class="panel" id="info">
+<h1>Earth right now</h1>
+<p id="clock">--:--:-- <small>UTC</small></p>
+<dl><dt>Sun overhead at</dt><dd id="sub">–</dd><dt>Cloud scan</dt><dd id="scan">–</dd><dt>Cloud feed</dt><dd id="feed">–</dd><dt>Detail</dt><dd id="det">–</dd></dl>
+<p id="note"></p>
+<p id="act"><button id="tr">Refresh clouds</button> <span id="msg" role="status"></span></p>
+<p id="src">Clouds: IR 10.8 µm geostationary mosaic, © <a href="https://view.eumetsat.int">EUMETSAT</a>. Land: NASA Blue Marble, December 2004. City lights and relief: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, adapted.</p>
+</div>
+<div class="panel" id="ctl">
+<div><button data-v="sun">Day side</button><button data-v="term">Terminator</button><button data-v="night">Night side</button><button data-v="eu">Europe</button></div>
+<div><button id="tc" aria-pressed="true">Clouds</button><button id="ta" aria-pressed="true">Atmosphere</button><button id="tl" aria-pressed="true">City lights</button></div>
+</div>
+<dialog id="imp"><h2>Load a newer cloud scan</h2>
+<p>Pages on claude.ai can't contact EUMETSAT, so fetching takes two steps here.</p>
+<ol><li><a id="get" target="_blank" rel="noreferrer">Open the <span id="when"></span> scan</a> and save the image.</li>
+<li><label for="pick">Load the saved image:</label> <input id="pick" type="file" accept="image/jpeg,image/png"></li></ol>
+<p id="err" role="alert"></p><button id="shut">Close</button></dialog>
+<div class="panel" id="probe" aria-live="off"></div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module" async>
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const CARD=new URLSearchParams(location.search).has('card');document.body.classList.toggle('card',CARD);
+const $=i=>document.getElementById(i), rad=Math.PI/180;
+const BUILD='dev'; // replaced with the commit id by .github/workflows/pages.yml
+/* ---------- Texture tiers ----------
+   First paint uses the 1024 px set (about 250 kB). Sharper tiers download in the background,
+   go to the GPU one tile per frame, and are swapped in only when complete.
+   [width, height, columns, rows, file name for column i, row j] */
+const TIER={
+  day:[[1024,512,1,1,()=>'day1'],[2700,1350,1,1,()=>'day3'],[5400,2700,4,2,(i,j)=>`day5-${i}-${j}`]],
+  surf:[[1024,512,1,1,()=>'surf1'],[5400,2700,4,2,(i,j)=>`surf5-${i}-${j}`]],
+  night:[[1024,512,1,1,()=>'night1'],[4096,2048,1,1,()=>'night4']],
+  cloud:[[1024,512,1,1,()=>'cloud1'],[3840,1920,2,1,(i,j)=>`cloud4-${i}-${j}`],[7680,3840,4,2,(i,j)=>`cloud8-${i}-${j}`]]};
+// In the standalone build a file is an inline <script type="text/plain" id="f-name"> that may still be arriving.
+const INLINE=false;
+async function file(name){
+  if(!INLINE){const r=await fetch(`t/${name}.jpg`,{priority:/1$/.test(name)?'high':'low'});if(!r.ok)throw new Error(name);return r.blob()}
+  for(;;){const e=$('f-'+name),done=document.readyState!=='loading';
+    if(e&&(e.nextSibling||done))return (await fetch('data:image/jpeg;base64,'+e.textContent.trim())).blob();
+    if(done)throw new Error(name);await new Promise(r=>setTimeout(r,120))}
+}
+const bitmap=b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+
+/* ---------- Sun: low-precision solar ephemeris (Astronomical Almanac), about 0.01 deg ---------- */
+function subsolar(ms){
+  const n=ms/864e5+2440587.5-2451545, L=280.46+.9856474*n, g=(357.528+.9856003*n)*rad;
+  const lam=(L+1.915*Math.sin(g)+.02*Math.sin(2*g))*rad, eps=(23.439-4e-7*n)*rad;
+  const ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam))/rad, lat=Math.asin(Math.sin(eps)*Math.sin(lam))/rad;
+  const gmst=(18.697374558+24.06570982441908*n)*15, lon=((ra-gmst)%360+540+360)%360-180;
+  return {lat,lon};
+}
+// Earth-fixed frame, matching SphereGeometry's UVs: lon 0 = +x, north = +y, 90E = -z
+const dir=(lat,lon)=>new THREE.Vector3(Math.cos(lat*rad)*Math.cos(lon*rad),Math.sin(lat*rad),-Math.cos(lat*rad)*Math.sin(lon*rad));
+
+/* ---------- Clouds: IR brightness -> opacity ----------
+   IR shows temperature, not cloud. Over sea, clear-sky brightness follows latitude; over land
+   it is estimated from the warmest pixels nearby, so cold winter ground is not mistaken for
+   overcast. That estimate is smooth, so it is made once from a 1024 px copy of the scan. The
+   shader then applies it to the full-resolution scan. */
+const CW=1024,CH=512; let landMask,cloudAlpha;
+function analyse(bmp){
+  const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;
+  const g2=cv.getContext('2d',{willReadFrequently:true});g2.drawImage(bmp,0,0,CW,CH);
+  const px=g2.getImageData(0,0,CW,CH).data,N=CW*CH,v=new Uint8Array(N);for(let i=0;i<N;i++)v[i]=px[i*4];
+  const S=8,gw=CW/S,gh=CH/S,cell=new Float32Array(gw*gh).fill(255),h=new Uint16Array(256);
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){ // 10th percentile of valid land pixels per cell
+    h.fill(0);let c=0;
+    for(let j=0;j<S;j++)for(let i=0;i<S;i++){const k=(y*S+j)*CW+x*S+i;if(v[k]>25&&landMask[k]>127){h[v[k]]++;c++}}
+    if(c>6){let a=0,b=0;while(a<c*.1)a+=h[b++];cell[y*gw+x]=b}
+  }
+  let bg=new Float32Array(gw*gh);
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let m=255;
+    for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++){const yy=y+j;if(yy>=0&&yy<gh)m=Math.min(m,cell[yy*gw+(x+i+gw)%gw])}
+    bg[y*gw+x]=m===255?110:Math.min(165,Math.max(55,m))}
+  for(let p=0;p<3;p++){const o=bg.slice();for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let s=0,c=0;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const yy=y+j;if(yy>=0&&yy<gh){s+=o[yy*gw+(x+i+gw)%gw];c++}}bg[y*gw+x]=s/c}}
+  // R: land baseline, G: fade towards the poleward edge of satellite coverage
+  const base=new Uint8Array(N*4),out=new Uint8Array(N),top=new Int16Array(CW),bot=new Int16Array(CW);
+  for(let x=0;x<CW;x++){for(let y=0;y<CH/3;y++)if(v[y*CW+x]<25)top[x]=y;for(let y=CH-1;y>CH*2/3;y--)if(v[y*CW+x]<25)bot[x]=CH-1-y}
+  for(let y=0;y<CH;y++){const gy=Math.min(gh-1.001,Math.max(0,(y+.5)/S-.5)),y0=gy|0,fy=gy-y0,sea=seaBase(90-(y+.5)*180/CH);
+    for(let x=0;x<CW;x++){const k=y*CW+x,gx=(x+.5)/S-.5+gw,x0=gx|0,fx=gx-x0,a=x0%gw,b=(x0+1)%gw;
+      const lb=(bg[y0*gw+a]*(1-fx)+bg[y0*gw+b]*fx)*(1-fy)+(bg[(y0+1)*gw+a]*(1-fx)+bg[(y0+1)*gw+b]*fx)*fy;
+      const e=Math.min(1,Math.max(0,Math.min(y-top[x],CH-1-y-bot[x])-3)/18),l=landMask[k]/255;
+      base[k*4]=lb;base[k*4+1]=255*e;base[k*4+3]=255;
+      const t=Math.min(1,Math.max(0,(v[k]-(lb*l+sea*(1-l))-(5+9*l))/(72-6*l)));
+      out[k]=v[k]>233?0:255*Math.pow(t*t*(3-2*t),.72)*e;}}
+  return {base,out};
+}
+const seaBase=lat=>86+34*Math.min(1,(lat/68)**2);
+
+/* Live path. Works wherever the page may reach EUMETSAT (its WMS sends CORS *). Published
+   claude.ai pages may not, so there the bundled scan is used instead. */
+const WMS='https://view.eumetsat.int/geoserver/';
+const httpError=r=>Object.assign(new Error('HTTP '+r.status),{wait:(+r.headers.get('retry-after')||(r.status===429?300:0))*1000});
+async function liveTime(){
+  const r=await fetch(WMS+'mumi/worldcloudmap_ir108/ows?service=WMS&version=1.3.0&request=GetCapabilities',{cache:'no-store',signal:AbortSignal.timeout(25000)});
+  if(!r.ok)throw httpError(r);
+  const d=new DOMParser().parseFromString(await r.text(),'text/xml').querySelector('Dimension[name=time]');
+  const t=Date.parse(d?.getAttribute('default')); if(!t)throw new Error('time'); return t;
+}
+// time must be explicit: without it the server hands out an old frame
+const liveTile=(t,w,h,c,r)=>async(i,j)=>{
+  const a=360/c,b=180/r,box=[i*a-180,90-(j+1)*b,(i+1)*a-180,90-j*b],iso=new Date(t).toISOString().slice(0,19)+'Z';
+  const q=await fetch(`${WMS}wms?service=WMS&version=1.1.1&request=GetMap&layers=mumi:worldcloudmap_ir108&styles=&srs=EPSG:4326&bbox=${box}&width=${w/c}&height=${h/r}&format=image/jpeg&time=${iso}`,{signal:AbortSignal.timeout(180000)});
+  if(!q.ok)throw httpError(q);if(!/image/.test(q.headers.get('content-type')))throw new Error('tile');
+  return q.blob();
+};
+
+/* ---------- Renderer ---------- */
+const el=$('c'),R=new THREE.WebGLRenderer({canvas:el,antialias:false,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,.05,400);
+const ctl=new OrbitControls(cam,el);Object.assign(ctl,{enableDamping:true,dampingFactor:.06,enablePan:false,minDistance:1.25,maxDistance:12});
+const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
+const sun=new THREE.Vector3(1,0,0),aniso=R.capabilities.getMaxAnisotropy();
+const gl=R.getContext(),FMT={day:[gl.SRGB8_ALPHA8,gl.RGBA],surf:[gl.RG8,gl.RG],night:[gl.R8,gl.RED],cloud:[gl.R8,gl.RED]};
+const maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE),afExt=gl.getExtension('EXT_texture_filter_anisotropic');
+// Raw GL, because three.js would upload an 8K image in one blocking call
+function alloc(kind,w,h){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texStorage2D(gl.TEXTURE_2D,Math.floor(Math.log2(Math.max(w,h)))+1,FMT[kind][0],w,h);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  if(afExt)gl.texParameterf(gl.TEXTURE_2D,afExt.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,aniso));
+  R.resetState();return t;
+}
+const nextFrame=()=>new Promise(r=>{const id=setTimeout(r,200);requestAnimationFrame(()=>{clearTimeout(id);r()})});
+const uploads={};let turn=Promise.resolve();
+const slot=fn=>turn=turn.then(nextFrame).then(fn); // at most one GPU upload per frame, over all layers
+async function build(kind,[w,h,c,r],source,onTile){
+  const tex=alloc(kind,w,h),f=FMT[kind][1],jobs=[];for(let j=0;j<r;j++)for(let i=0;i<c;i++)jobs.push([i,j]);
+  let done=0,failed=false;const total=jobs.length;
+  const worker=async()=>{for(let q;!failed&&(q=jobs.shift());){const [i,j]=q;
+    try{const b=await bitmap(await source(i,j));
+      await slot(()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,i*w/c,j*h/r,f,gl.UNSIGNED_BYTE,b);b.close();R.resetState()});
+      onTile?.(++done,total)}catch(e){failed=true;throw e}}};
+  try{await Promise.all([worker(),worker()])}catch(e){gl.deleteTexture(tex);throw e}
+  await slot(()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.generateMipmap(gl.TEXTURE_2D);R.resetState()});
+  return {tex,w,h};
+}
+function show(kind,b){const old=U[kind].value;U[kind].value=new THREE.ExternalTexture(b.tex);if(old?.sourceTexture)gl.deleteTexture(old.sourceTexture);
+  uploads[kind]=b.w;if(kind==='cloud')U.cpx.value.set(1/b.w,1/b.h);R.resetState();drawn=0}
+const baseTex=new THREE.DataTexture(new Uint8Array(CW*CH*4),CW,CH);
+Object.assign(baseTex,{wrapS:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearFilter});
+const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1}};
+
+const common=`
+#define PI 3.14159265
+const vec3 BR=vec3(36.9,86.,211.); const float BM=26.; const vec3 BO=vec3(4.1,12.,.54);
+const float HR=.001256,HM=.000188,RA=1.0125;
+float airmass(float mu){mu=max(mu,-.02);return 1./(mu+.15*pow(93.885-degrees(acos(clamp(mu,-1.,1.))),-1.253));}
+vec3 sunlight(float mu){float m=airmass(mu);return exp(-(BR*HR*1.0+BM*HM+BO*.0012)*m)*smoothstep(-.018,.012,mu);}
+`;
+const earth=new THREE.Mesh(new THREE.SphereGeometry(1,256,128),new THREE.ShaderMaterial({uniforms:U,
+vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:common+`
+varying vec3 p;uniform vec3 sun;uniform sampler2D day,night,surf,cloud,base;uniform float kc,ka,kl;uniform vec2 cpx;
+vec2 uvOf(vec3 d){return vec2(atan(-d.z,d.x)/(2.*PI)+.5,.5-asin(clamp(d.y,-1.,1.))/PI);}
+float opac(float v,vec3 b){b.z*=1.-smoothstep(.88,.95,v);float t=clamp((v*255.-b.x)/b.y,0.,1.);return pow(t*t*(3.-2.*t),.72)*b.z;}
+void main(){
+  vec3 N=normalize(p),V=normalize(cameraPosition-p);
+  vec2 uv=uvOf(N);
+  // seam-free derivatives: atan jumps at the date line
+  vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+  float cl=max(length(N.xz),.05);
+  vec3 E=normalize(cross(vec3(0,1,0),N));vec3 Nn=cross(N,E);
+  float mu=dot(N,sun);
+  vec3 s=textureGrad(surf,uv,dx,dy).rgb;float land=smoothstep(.25,.6,s.g);
+  vec2 e=vec2(1./2048.,1./1024.);
+  float hx=textureGrad(surf,uv+vec2(e.x,0),dx,dy).r-textureGrad(surf,uv-vec2(e.x,0),dx,dy).r;
+  float hy=textureGrad(surf,uv-vec2(0,e.y),dx,dy).r-textureGrad(surf,uv+vec2(0,e.y),dx,dy).r;
+  vec3 Ns=normalize(N-land*1.6*(E*hx/max(cl,.3)+Nn*hy));
+  vec3 alb=textureGrad(day,uv,dx,dy).rgb;
+  float ice=smoothstep(.25,.6,alb.r); // sea ice and shelves sit on the water mask
+  float water=(1.-land)*(1.-ice);
+  alb=mix(alb*.95,vec3(.0055,.017,.042)+alb*.05,water);
+  float L=1.;
+  vec3 S=sunlight(mu)*L;
+  // cloud, its relief and its shadow displaced towards the sun
+  vec2 q=max(cpx,vec2(1./4096.,1./2048.));
+  vec3 bt=texture2D(base,uv).rgb;float lat=degrees(asin(clamp(N.y,-1.,1.)))/68.;
+  float bl=mix(86.+34.*min(1.,lat*lat),bt.r*255.,land);
+  vec3 b=vec3(bl+5.+9.*land,72.-6.*land,bt.g);
+  vec3 T=normalize(sun-N*mu+1e-5);
+  float slant=min(sqrt(max(1.-mu*mu,0.))/max(mu,.12),6.)*.0016;
+  float v0=textureGrad(cloud,uv,dx,dy).r,vE=textureGrad(cloud,uv+vec2(q.x,0),dx,dy).r,vW=textureGrad(cloud,uv-vec2(q.x,0),dx,dy).r;
+  float vN=textureGrad(cloud,uv-vec2(0,q.y),dx,dy).r,vS=textureGrad(cloud,uv+vec2(0,q.y),dx,dy).r;
+  float c=opac((v0*4.+vE+vW+vN+vS)/8.,b)*kc; // light smoothing hides the scan's stepped grey levels
+  float sh=opac(textureGrad(cloud,uvOf(normalize(N+T*slant)),dx,dy).r,b)*kc;
+  // relief is scaled to a fixed ground distance, so it looks the same in every tier
+  float cx=(opac(vE,b)-opac(vW,b))*min(2.,.00049/q.x),cy=(opac(vN,b)-opac(vS,b))*min(2.,.00098/q.y);
+  vec3 Nc=normalize(N-kc*.55*(E*cx/max(cl,.3)+Nn*cy));
+  vec3 sky=vec3(.10,.17,.32)*smoothstep(-.16,.35,mu)*.32*ka;
+  float lit=max(dot(Ns,sun),0.)*smoothstep(-.02,.05,mu);
+  vec3 col=alb*(S*lit*(1.-.72*sh)+sky);
+  // sun glint: GGX with sea-state roughness
+  vec3 H=normalize(sun+V);float nh=max(dot(N,H),0.),nv=max(dot(N,V),.03),nl=max(mu,0.),a2=.0075;
+  float D=a2/(PI*pow(nh*nh*(a2-1.)+1.,2.)),F=.02+.98*pow(1.-max(dot(H,V),0.),5.);
+  float G=nl*nv/((nl+sqrt(a2+(1.-a2)*nl*nl))*(nv+sqrt(a2+(1.-a2)*nv*nv))+1e-4)*4.;
+  col+=water*S*D*F*G/(4.*nv)*PI*.42*(1.-sh);
+  float lc=max(dot(Nc,sun),0.)*.8+max(mu,0.)*.2;
+  vec3 cc=(S*lc*smoothstep(-.03,.06,mu)*1.12+sky*1.5);
+  float dark=1.-smoothstep(-.13,.02,mu);
+  float g=textureGrad(night,uv,dx,dy).r;g*=g;
+  col+=vec3(1.,.62,.28)*pow(g,1.15)*2.6*dark*kl;
+  col+=(alb+.004)*vec3(.55,.75,1.)*.010*dark; // faint night ambience, so land stays legible
+  cc+=vec3(.55,.72,1.)*.0042*dark;
+  gl_FragColor=vec4(mix(col,cc,c*.95),1.);
+}`}));
+scene.add(earth);
+
+// Single-scattering atmosphere: Rayleigh + Mie + ozone, premultiplied over the surface
+const air=new THREE.Mesh(new THREE.SphereGeometry(1.0125,192,96),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,
+blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:common+`
+varying vec3 p;uniform vec3 sun;
+vec2 hit(vec3 o,vec3 d,float r){float b=dot(o,d),q=b*b-dot(o,o)+r*r;return q<0.?vec2(1e9,-1e9):vec2(-b-sqrt(q),-b+sqrt(q));}
+vec3 dens(float h){return vec3(exp(-h/HR),exp(-h/HM),max(0.,1.-abs(h-.0039)/.0024));}
+vec3 tau(vec3 o){ // optical depth towards the sun, samples packed near the start
+  vec2 g=hit(o,sun,.9995);if(g.x>0.&&g.x<1e8)return vec3(1e3);
+  float t=hit(o,sun,RA).y,last=0.;vec3 s=vec3(0);
+  for(int i=1;i<=6;i++){float f=float(i)/6.;f=f*f*t;float m=(f+last)*.5;s+=dens(length(o+sun*m)-1.)*(f-last);last=f;}return s;}
+void main(){
+  vec3 o=cameraPosition,d=normalize(p-o);vec2 a=hit(o,d,RA),g=hit(o,d,1.);
+  float t0=max(a.x,0.),t1=g.x<1e8?g.x:a.y;if(t1<=t0)discard;
+  const int N=16;float dt=(t1-t0)/float(N);vec3 od=vec3(0),r=vec3(0),m=vec3(0);
+  for(int i=0;i<N;i++){vec3 q=o+d*(t0+(float(i)+.5)*dt);vec3 k=dens(length(q)-1.)*dt;od+=k*.5;
+    vec3 T=od+tau(q),A=exp(-(BR*T.x+BM*1.1*T.y+BO*T.z*.45));r+=k.x*A;m+=k.y*A;od+=k*.5;}
+  float c=dot(d,sun),pr=.0597*(1.+c*c),G=.76,pm=.1194*(1.-G*G)*(1.+c*c)/((2.+G*G)*pow(1.+G*G-2.*G*c,1.5));
+  vec3 L=(r*BR*(pr+.012)+m*BM*pm)*PI*1.25;
+  vec3 tr=exp(-(BR*od.x+BM*od.y));
+  gl_FragColor=vec4(L,g.x<1e8?1.-dot(tr,vec3(.33)):0.);
+}`}));
+air.renderOrder=2;scene.add(air);
+
+// Sun disc and glare
+const disc=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+vertexShader:`varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`varying vec2 u;void main(){float r=length(u);float g=max(0.,1.-r);gl_FragColor=vec4(vec3(1.,.95,.86)*(30.*smoothstep(.024,.018,r)+.0035/(r*r+.0016)*g*g),1.);}`}));
+scene.add(disc);
+{ // star field (decorative)
+  const n=2600,a=new Float32Array(n*3),c=new Float32Array(n*3);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  for(let i=0;i<n;i++){const z=rnd()*2-1,t=rnd()*6.2832,q=Math.sqrt(1-z*z);a.set([q*Math.cos(t)*300,z*300,q*Math.sin(t)*300],i*3);const b=.03+.55*rnd()**7,w=rnd();c.set([b*(.85+.3*w),b,b*(1.15-.3*w)],i*3)}
+  const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(a,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true})));
+}
+const post=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:rt.texture}},depthTest:false,
+vertexShader:`varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+fragmentShader:`varying vec2 u;uniform sampler2D t;void main(){vec3 x=texture2D(t,u).rgb*1.12;
+x=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);x=mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));
+x+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(x,1.);}`}));
+post.frustumCulled=false;const pcam=new THREE.Camera,pscene=new THREE.Scene;pscene.add(post);
+
+/* ---------- View ---------- */
+let W=0,H=0,fly=null,drawn=0,home=false; // home: still at the start view, so refit on resizeconst still=matchMedia('(prefers-reduced-motion:reduce)');
+function size(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);const p=R.getPixelRatio();rt.setSize(W*p,H*p);cam.aspect=W/H;
+  cam.fov=W<H?Math.min(60,2*Math.atan(Math.tan(16*rad)*H/W*.92)/rad):32;
+  CARD?cam.setViewOffset(W,H,0,H*.02,W,H):W>640?cam.setViewOffset(W,H,-W*.07,0,W,H):cam.setViewOffset(W,H,0,H*.03,W,H);cam.updateProjectionMatrix();drawn=0;if(home)go('home',true)}
+addEventListener('resize',size);size();
+// Distance at which the globe with its atmosphere just fits, allowing for the off-centre placement in size()
+const fitDist=()=>{const room=CARD?Math.min(.94,W/H):W>640?Math.min(1,.86*W/H):Math.min(.94,W/H);return 1.0125/Math.sin(Math.atan(Math.tan(cam.fov*rad/2)*room*.95))};
+const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],eu:()=>[44,8]};
+function go(name,now){const [la,lo]=views[name](subsolar(Date.now())),to=dir(la,lo),r=name==='home'?fitDist():name==='eu'?2.7:4.1;home=name==='home';
+  if(now||still.matches){cam.position.copy(to.multiplyScalar(r));ctl.update();drawn=0}
+  else fly={a:cam.position.clone().normalize(),b:to,r0:cam.position.length(),r1:r,t:performance.now()}}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+for(const [id,k] of [['tc','kc'],['ta','ka'],['tl','kl']])$(id).onclick=e=>{const on=U[k].value?0:1;U[k].value=on;e.currentTarget.setAttribute('aria-pressed',!!on);air.visible=!!U.ka.value;drawn=0};
+ctl.addEventListener('start',()=>{fly=null;home=false});ctl.addEventListener('change',()=>drawn=0);
+el.addEventListener('keydown',e=>{const s=new THREE.Spherical().setFromVector3(cam.position),k={ArrowLeft:[-.08,0],ArrowRight:[.08,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];
+  if(k){s.theta+=k[0];s.phi+=k[1]}else if(e.key==='+'||e.key==='=')s.radius*=.92;else if(e.key==='-')s.radius/=.92;else return;
+  e.preventDefault();fly=null;home=false;s.radius=Math.min(12,Math.max(1.25,s.radius));s.makeSafe();cam.position.setFromSpherical(s);ctl.update();drawn=0});
+
+/* ---------- Readouts ---------- */
+const deg=(v,p,n,d=1)=>Math.abs(v).toFixed(d)+'° '+(v<0?n:p),ll=(a,o)=>deg(a,'N','S')+', '+deg(o,'E','W');
+let scanAt=0,live=false,byHand=false,point=null;
+const ray=new THREE.Raycaster,ball=new THREE.Sphere(new THREE.Vector3,1);
+function probe(){
+  if(!point){$('probe').textContent='';return}
+  ray.setFromCamera(new THREE.Vector2(point[0]/W*2-1,1-point[1]/H*2),cam);
+  const q=ray.ray.intersectSphere(ball,new THREE.Vector3);if(!q){$('probe').textContent='';return}
+  const la=Math.asin(q.y)/rad,lo=Math.atan2(-q.z,q.x)/rad,h=Math.asin(q.normalize().dot(sun))/rad;
+  const x=Math.min(CW-1,(lo+180)/360*CW|0),y=Math.min(CH-1,(90-la)/180*CH|0),c=cloudAlpha?cloudAlpha[y*CW+x]/255:0;
+  const st=h>-.83?'day':h>-6?'civil twilight':h>-12?'nautical twilight':h>-18?'astronomical twilight':'night';
+  $('probe').innerHTML=`<b>${ll(la,lo)}</b>Sun ${h.toFixed(1).replace('-','−')}°, ${st}<br>`+(Math.abs(la)>75?'No reliable cloud data here':`Cloud opacity ${Math.round(c*100)}%`);
+}
+el.addEventListener('pointermove',e=>{point=[e.clientX,e.clientY];probe()});
+el.addEventListener('pointerdown',e=>{point=[e.clientX,e.clientY];probe()});
+el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){point=null;probe()}});
+const age=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=m/1440|0,h=(m%1440)/60|0;return d?`${d} d ${h} h`:h?`${h} h ${m%60} min`:`${m} min`};
+function tick(){
+  const now=Date.now(),d=new Date(now),s=subsolar(now);sun.copy(dir(s.lat,s.lon));
+  $('clock').firstChild.data=d.toISOString().slice(11,19)+' ';$('sub').textContent=ll(s.lat,s.lon);
+  if(scanAt){const t=new Date(scanAt);
+    $('scan').textContent=t.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+', '+t.toISOString().slice(11,16)+` UTC (${age(now-scanAt)} ago)`;
+    $('feed').textContent=live?'Live from EUMETSAT':byHand?'Loaded by hand':'Bundled scan';
+    $('note').textContent=now-scanAt>9*36e5?'Clouds lag the sunlight: this scan is '+age(now-scanAt)+' old.':''}
+  probe();button();
+}
+function setClouds(a,t,isLive){baseTex.image.data.set(a.base);baseTex.needsUpdate=true;cloudAlpha=a.out;scanAt=t;live=isLive;byHand=false;drawn=0;tick()}
+
+/* ---------- Background sharpening ---------- */
+const lite=(()=>{try{return sessionStorage.getItem('earth-lite')}catch{}})()||navigator.connection?.saveData||navigator.deviceMemory<=2;
+const phone=matchMedia('(pointer:coarse)').matches,work={};
+const fits=t=>t[0]<=maxTex&&!(lite&&t[0]>4096);
+const kmpp=w=>(40075/w).toFixed(w>4000?1:0)+' km';
+function detail(){
+  const p=Object.values(work).reduce((a,[d,n])=>[a[0]+d,a[1]+n],[0,0]);
+  $('det').textContent=`Land ${kmpp(uploads.day)}, clouds ${kmpp(uploads.cloud)}`+(p[1]?` (sharpening ${p[0]}/${p[1]})`:' per pixel');
+}
+async function step(kind,spec,source){
+  work[kind]=[0,spec[2]*spec[3]];detail();
+  try{return await build(kind,spec,source,(d,n)=>{work[kind]=[d,n];detail()})}finally{delete work[kind];detail()}
+}
+const bundled=t=>(i,j)=>file(t[4](i,j));
+async function sharpen(kind){for(const t of TIER[kind].slice(1)){if(!fits(t))break;show(kind,await step(kind,t,bundled(t)));detail()}}
+const cloudTop=()=>TIER.cloud.slice(1).filter(t=>fits(t)&&!(phone&&t[0]>4096)).pop();
+async function sharpenClouds(){for(const t of TIER.cloud.slice(1)){if(!fits(t)||(phone&&t[0]>4096)||t[0]>4096)break;show('cloud',await step('cloud',t,bundled(t)));detail()}}
+
+/* ---------- Refresh guard ----------
+   Automatic and manual refreshes share one path:
+   - one at a time (busy);
+   - no request at all while a newer scan can't exist yet (they are 3 h apart);
+   - 60 s between checks; after a failure 1, 2, 4, 8, 15 min, or the server's Retry-After.
+     The failure wait is kept in localStorage, so reloading or a second tab doesn't get round it;
+   - image tiles are only downloaded when the scan time has changed or sharpening was cut short;
+   - hidden tabs don't check. */
+const PERIOD=3*36e5,COOL=6e4,AUTO=6e5,hm=t=>new Date(t).toISOString().slice(11,16)+' UTC';
+let busy=false,blocked=false,coolUntil=0,timer=0,due=false,said=0;
+const guard=(v)=>{try{if(v===undefined){const g=JSON.parse(localStorage.getItem('earth-guard'))||{};return {fails:+g.fails||0,until:Math.min(+g.until||0,Date.now()+36e5)}}localStorage.setItem('earth-guard',JSON.stringify(v))}catch{}return v||mem};
+const mem={fails:0,until:0};
+const waitMs=()=>Math.max(coolUntil,guard().until)-Date.now();
+const say=t=>{$('msg').textContent=t;said=Date.now()};
+function button(){const b=$('tr'),w=waitMs();
+  const off=busy||(!blocked&&w>0);if(b.disabled!==off)b.disabled=off;
+  const t=busy?'Updating…':off?`Refresh in ${w>9e4?Math.ceil(w/6e4)+' min':Math.ceil(w/1e3)+' s'}`:'Refresh clouds';if(b.textContent!==t)b.textContent=t;
+  if(said&&!busy&&Date.now()-said>2e4){$('msg').textContent='';said=0}}
+addEventListener('securitypolicyviolation',e=>{if(/eumetsat/.test(e.blockedURI))blocked=true});
+const isSharp=()=>uploads.cloud>=(cloudTop()?.[0]||0);
+async function locked(fn){if(busy)return;busy=true;button();try{return await fn()}finally{busy=false;button()}}
+const refresh=manual=>locked(async()=>{
+  const note=t=>manual&&say(t);
+  if(blocked){if(manual)offerImport();return}
+  if(live&&isSharp()&&Date.now()<scanAt+PERIOD){note(`Already the newest scan. The next is for ${hm(scanAt+PERIOD)}.`);return}
+  if(waitMs()>0)return;
+  note('Checking EUMETSAT…');
+  try{
+    const t=await liveTime();let a=null;
+    if(t>scanAt){
+      note(`Loading the ${hm(t)} scan…`);
+      const quick=[2048,1024,1,1],blob=await liveTile(t,...quick)(0,0),bmp=await bitmap(blob);a=analyse(bmp);bmp.close();
+      if(uploads.cloud<=2048||!cloudTop()){show('cloud',await build('cloud',quick,()=>blob));setClouds(a,t,true);a=null} // fresh beats sharp
+    }else{live=live||t===scanAt;tick()}
+    const top=cloudTop();
+    if(top&&(a||(t===scanAt&&!isSharp()))){const b=await step('cloud',top,liveTile(t,...top));show('cloud',b);if(a)setClouds(a,t,true);note(`Now showing the ${hm(t)} scan.`)}
+    else note(t>scanAt||a?`Now showing the ${hm(t)} scan.`:`No newer scan yet. EUMETSAT's latest is ${hm(t)}.`);
+    guard({fails:0,until:0});coolUntil=Date.now()+COOL;
+  }catch(e){
+    await new Promise(r=>setTimeout(r)); // let the policy event arrive first
+    if(blocked){if(manual)offerImport();return}
+    const g=guard(),fails=g.fails+1;
+    guard({fails,until:Date.now()+Math.max(Math.min(COOL*2**(fails-1),9e5),Math.min(e.wait||0,36e5))});
+    note("EUMETSAT didn't answer properly. Keeping the current clouds.");
+  }finally{detail();schedule()}
+});
+function schedule(){clearTimeout(timer);if(!blocked)timer=setTimeout(()=>{if(document.hidden)due=true;else refresh().then(schedule)},Math.max(AUTO,waitMs()+1e3))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&due){due=false;refresh().then(schedule)}});
+$('tr').onclick=()=>refresh(true);
+
+/* ---------- Loading a scan by hand, where the page may not fetch ---------- */
+let offered=0;
+function offerImport(){
+  const t=Math.floor((Date.now()-2*36e5)/PERIOD)*PERIOD; // scans are online within about 2 h
+  if(t<=scanAt){say(`Already the newest scan. Try again after ${hm(scanAt+PERIOD+2*36e5)}.`);return}
+  offered=t;$('when').textContent=hm(t);$('err').textContent='';$('pick').value='';$('msg').textContent='';
+  $('get').href=`${WMS}wms?service=WMS&version=1.1.1&request=GetMap&layers=mumi:worldcloudmap_ir108&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/jpeg&time=${new Date(t).toISOString().slice(0,19)}Z`;
+  $('imp').showModal();
+}
+$('shut').onclick=()=>$('imp').close();
+$('pick').onchange=()=>{const f=$('pick').files[0];if(f)locked(async()=>{
+  try{
+    const b=await bitmap(f),{width:w,height:h}=b;
+    if(w!==2*h||w<1024||w>maxTex)throw new Error('That image has the wrong shape. Save the full map from step 1.');
+    const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.drawImage(b,0,0,64,32);const p=x.getImageData(0,0,64,32).data;
+    let pole=0,col=0;for(let i=0;i<p.length;i+=4){if(i<256)pole+=p[i]/64;col+=(Math.abs(p[i]-p[i+1])+Math.abs(p[i]-p[i+2]))/2048}
+    if(pole>30||col>8)throw new Error("That doesn't look like the infrared scan from step 1.");
+    const a=analyse(b);b.close();show('cloud',await build('cloud',[w,h,1,1],()=>f));setClouds(a,offered,false);byHand=true;tick();detail();
+    $('imp').close();say(`Now showing the ${hm(offered)} scan, until you reload.`);
+  }catch(e){$('err').textContent=/scan|shape/.test(e.message)?e.message:"That file couldn't be read as an image.";$('pick').value=''}
+})};
+// If the GPU gives up, come back once without the largest textures
+el.addEventListener('webglcontextlost',e=>{e.preventDefault();if(lite)return;try{sessionStorage.setItem('earth-lite','1');location.reload()}catch{}});
+
+let lastSun=0;
+function frame(){
+  requestAnimationFrame(frame);const t=performance.now();
+  if(fly){const k=Math.min(1,(t-fly.t)/1400),e=k*k*(3-2*k);
+    const q=new THREE.Quaternion().setFromUnitVectors(fly.a,fly.b),v=fly.a.clone().applyQuaternion(new THREE.Quaternion().slerp(q,e));
+    cam.position.copy(v.multiplyScalar(fly.r0+(fly.r1-fly.r0)*e));drawn=0;if(k===1)fly=null}
+  ctl.rotateSpeed=Math.min(1,(cam.position.length()-1)*.32);ctl.update();
+  if(drawn&&t-lastSun<1000)return; // redraw on interaction, else once a second
+  drawn=1;lastSun=t;disc.position.copy(sun).multiplyScalar(110);disc.quaternion.copy(cam.quaternion);
+  R.setRenderTarget(rt);R.render(scene,cam);R.setRenderTarget(null);R.render(pscene,pcam);
+}
+try{
+  const blobs={};const META=await Promise.all([fetch('clouds.json').then(r=>r.json()),...['day','surf','night','cloud'].map(async k=>{blobs[k]=await file(TIER[k][0][4]())})]).then(a=>a[0]);
+  const first=await Promise.all(['day','surf','night','cloud'].map(async k=>[k,await build(k,TIER[k][0],()=>blobs[k])]));
+  first.forEach(([k,b])=>show(k,b));
+  const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;const x=cv.getContext('2d',{willReadFrequently:true});
+  x.drawImage(await bitmap(blobs.surf),0,0,CW,CH);
+  const m=x.getImageData(0,0,CW,CH).data;landMask=new Uint8Array(CW*CH);for(let i=0;i<landMask.length;i++)landMask[i]=m[i*4+1];
+  setClouds(analyse(await bitmap(blobs.cloud)),Date.parse(META.time),false);
+  go('home',true);$('load').remove();detail();setInterval(tick,1000);frame();
+  (async()=>{await sharpen('day').catch(()=>{});await sharpen('surf').catch(()=>{});await sharpen('night').catch(()=>{})})();
+  (async()=>{await refresh();if(!live)await locked(()=>sharpenClouds().catch(()=>{}));schedule()})();
+}catch(e){$('load').textContent='The globe could not load ('+e.message+'). Reload to try again.'}
+
+/* ---------- Reload when a new version is deployed ----------
+   version.json is written by the deploy. The page cache on GitHub Pages lasts 10 min, so the page is
+   first re-fetched past the cache, and only reloaded if that copy really is the new version. This
+   can't loop: an old copy never triggers a reload. */
+let touched=-1e9;for(const e of['pointerdown','wheel','keydown'])addEventListener(e,()=>touched=performance.now(),{passive:true});
+async function checkVersion(){
+  try{
+    const r=await fetch('version.json',{cache:'no-store'});if(!r.ok)return;
+    const {build}=await r.json();if(!build||build===BUILD)return;
+    const page=await (await fetch(location.href,{cache:'reload'})).text();
+    if(!page.includes(`const BUILD='${build}'`))return;           // page not rolled out yet: next round
+    if(!document.hidden&&performance.now()-touched<6e4)return;    // someone is using it: next round
+    location.reload();
+  }catch{}
+}
+if(BUILD!=='dev'){setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()})}
+window.__earth={checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard};
+</script></body></html>
