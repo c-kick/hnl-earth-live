@@ -211,19 +211,31 @@ const seaBase=lat=>86+34*Math.min(1,(lat/68)**2);
    claude.ai pages may not, so there the bundled scan is used instead. */
 const WMS='https://view.eumetsat.int/geoserver/';
 const httpError=r=>Object.assign(new Error('HTTP '+r.status),{wait:(+r.headers.get('retry-after')||(r.status===429?300:0))*1000});
+/* What this device knows about the feed, shared by all tabs and kept across reloads:
+   t: newest scan, checked: when EUMETSAT was last asked, full: all its tiles are in the cache */
+let knownMem={t:0,checked:0,full:false};
+function known(v){try{
+  if(v){localStorage.setItem('earth-scan',JSON.stringify(v))}
+  else{const k=JSON.parse(localStorage.getItem('earth-scan')),now=Date.now();if(k&&k.t<=now+36e5&&k.checked<=now+6e4)return {t:+k.t||0,checked:+k.checked||0,full:!!k.full}}
+}catch{}if(v)knownMem=v;return knownMem}
 async function liveTime(){
+  const k=known(),now=Date.now();if(now<k.t+PERIOD||now<k.checked+COOL&&k.t)return k.t; // nothing to ask yet
   const r=await fetch(WMS+'mumi/worldcloudmap_ir108/ows?service=WMS&version=1.3.0&request=GetCapabilities',{cache:'no-store',signal:AbortSignal.timeout(25000)});
   if(!r.ok)throw httpError(r);
   const d=new DOMParser().parseFromString(await r.text(),'text/xml').querySelector('Dimension[name=time]');
-  const t=Date.parse(d?.getAttribute('default')); if(!t)throw new Error('time'); return t;
+  const t=Date.parse(d?.getAttribute('default')); if(!t)throw new Error('time'); known({t,checked:Date.now(),full:k.full&&t===k.t}); return t;
 }
 // time must be explicit: without it the server hands out an old frame
 const liveTile=(t,w,h,c,r)=>async(i,j)=>{
   const a=360/c,b=180/r,box=[i*a-180,90-(j+1)*b,(i+1)*a-180,90-j*b],iso=new Date(t).toISOString().slice(0,19)+'Z';
-  const q=await fetch(`${WMS}wms?service=WMS&version=1.1.1&request=GetMap&layers=mumi:worldcloudmap_ir108&styles=&srs=EPSG:4326&bbox=${box}&width=${w/c}&height=${h/r}&format=image/jpeg&time=${iso}`,{signal:AbortSignal.timeout(180000)});
+  const url=`${WMS}wms?service=WMS&version=1.1.1&request=GetMap&layers=mumi:worldcloudmap_ir108&styles=&srs=EPSG:4326&bbox=${box}&width=${w/c}&height=${h/r}&format=image/jpeg&time=${iso}`;
+  const store=await scans(),hit=await store?.match(url).catch(()=>null);if(hit)return hit.blob();
+  const q=await fetch(url,{signal:AbortSignal.timeout(180000)});
   if(!q.ok)throw httpError(q);if(!/image/.test(q.headers.get('content-type')))throw new Error('tile');
-  return q.blob();
+  await store?.put(url,q.clone()).catch(()=>{});return q.blob();
 };
+const scans=()=>self.caches?caches.open('earth-scan').catch(()=>null):null; // only exists on https and localhost
+async function keepOnly(t){try{const c=await scans(),iso=new Date(t).toISOString().slice(0,19);for(const q of await c.keys())if(!decodeURIComponent(q.url).includes(iso))await c.delete(q)}catch{}}
 
 /* ---------- Renderer ---------- */
 const el=$('c'),R=new THREE.WebGLRenderer({canvas:el,antialias:false,powerPreference:'high-performance'});
@@ -507,16 +519,16 @@ async function sharpenClouds(){for(const t of TIER.cloud.slice(1)){if(!fits(t)||
    Automatic and manual refreshes share one path:
    - one at a time (busy);
    - no request at all while a newer scan can't exist yet (they are 3 h apart);
-   - automatic checks every 10 min, manual ones at most every 5 min; after a failure 5, 10, 15 min,
-     or the server's Retry-After.
-     The failure wait is kept in localStorage, so reloading or a second tab doesn't get round it;
-   - image tiles are only downloaded when the scan time has changed or sharpening was cut short;
+   - after that, automatic checks every 10 min and manual ones at most every 5 min, counted from the
+     last time this device really asked, not from the page load;
+   - after a failure 5, 10, 15 min, or the server's Retry-After;
+   - both waits and the downloaded scan survive a reload, so reloading causes no new requests;
    - hidden tabs don't check. */
 const PERIOD=3*36e5,COOL=3e5,AUTO=6e5,hm=t=>new Date(t).toISOString().slice(11,16)+' UTC';
-let busy=false,coolUntil=0,timer=0,due=false,said=0;
+let busy=false,timer=0,due=false,said=0;
 const guard=(v)=>{try{if(v===undefined){const g=JSON.parse(localStorage.getItem('earth-guard'))||{};return {fails:+g.fails||0,until:Math.min(+g.until||0,Date.now()+36e5)}}localStorage.setItem('earth-guard',JSON.stringify(v))}catch{}return v||mem};
 const mem={fails:0,until:0};
-const waitMs=()=>Math.max(coolUntil,guard().until)-Date.now();
+const waitMs=()=>{const k=known(),now=Date.now();return Math.max(guard().until,now<k.t+PERIOD?0:k.checked+COOL)-now};
 const say=t=>{$('msg').textContent=t;said=Date.now()};
 function button(){const b=$('tr'),w=waitMs();
   const off=busy||w>0;if(b.disabled!==off)b.disabled=off;
@@ -524,22 +536,29 @@ function button(){const b=$('tr'),w=waitMs();
   if(said&&!busy&&Date.now()-said>2e4){$('msg').textContent='';said=0}}
 const isSharp=()=>uploads.cloud>=(cloudTop()?.[0]||0);
 async function locked(fn){if(busy)return;busy=true;button();try{return await fn()}finally{busy=false;button()}}
+async function load(t,note){
+  let a=null;
+  if(t>scanAt){
+    note(L.loadingScan(hm(t)));
+    const quick=[2048,1024,1,1],blob=await liveTile(t,...quick)(0,0),bmp=await bitmap(blob);a=analyse(bmp);bmp.close();
+    if(uploads.cloud<=2048||!cloudTop()){show('cloud',await build('cloud',quick,()=>blob));setClouds(a,t,true);a=null} // fresh beats sharp
+  }else{live=live||t===scanAt;tick()}
+  const top=cloudTop();
+  if(top&&(a||(t===scanAt&&!isSharp()))){const b=await step('cloud',top,liveTile(t,...top));show('cloud',b);if(a)setClouds(a,t,true)}
+  if(t===scanAt){const k=known();if(k.t===t&&!k.full)known({...k,full:true});keepOnly(t)}
+}
 const refresh=manual=>locked(async()=>{
   const note=t=>manual&&say(t);
   if(live&&isSharp()&&Date.now()<scanAt+PERIOD){note(L.newest(hm(scanAt+PERIOD)));return}
-  if(waitMs()>0)return;
-  note(L.checking);
+  const k=known(),held=guard().until>Date.now(),stored=!live&&k.full&&k.t>scanAt;
+  if(!stored&&(live?waitMs()>0:held))return;
   try{
-    const t=await liveTime();let a=null;
-    if(t>scanAt){
-      note(L.loadingScan(hm(t)));
-      const quick=[2048,1024,1,1],blob=await liveTile(t,...quick)(0,0),bmp=await bitmap(blob);a=analyse(bmp);bmp.close();
-      if(uploads.cloud<=2048||!cloudTop()){show('cloud',await build('cloud',quick,()=>blob));setClouds(a,t,true);a=null} // fresh beats sharp
-    }else{live=live||t===scanAt;tick()}
-    const top=cloudTop();
-    if(top&&(a||(t===scanAt&&!isSharp()))){const b=await step('cloud',top,liveTile(t,...top));show('cloud',b);if(a)setClouds(a,t,true);note(L.shown(hm(t)))}
-    else note(t>scanAt||a?L.shown(hm(t)):L.none(hm(t)));
-    guard({fails:0,until:0});coolUntil=Date.now()+COOL;
+    if(stored)await load(k.t,()=>{});                    // from this device's cache, before asking for anything
+    if(held)return;
+    note(L.checking);
+    const t=await liveTime(),had=scanAt;await load(t,note);
+    note(scanAt>had?L.shown(hm(t)):L.none(hm(t)));
+    guard({fails:0,until:0});
   }catch(e){
     const g=guard(),fails=g.fails+1;
     guard({fails,until:Date.now()+Math.max(Math.min(COOL*2**(fails-1),9e5),Math.min(e.wait||0,36e5))});
