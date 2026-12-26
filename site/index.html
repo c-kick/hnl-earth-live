@@ -84,7 +84,7 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   live:'Live from EUMETSAT',bundled:'Bundled scan',old:a=>`Clouds lag the sunlight: this scan is ${a} old.`,
   det:(l,c)=>`Land ${l}, clouds ${c}`,per:' per pixel',sharp:(a,b)=>` (sharpening ${a}/${b})`,
   sun:'Sun',st:['day','civil twilight','nautical twilight','astronomical twilight','night'],noData:'No reliable cloud data here',opac:n=>`Cloud opacity ${n}%`,
-  updating:'Updating…',wait:t=>`Refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
+  updating:'Updating…',wait:t=>`Can refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
   views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',
@@ -95,7 +95,7 @@ nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op d
   live:'Live van EUMETSAT',bundled:'Meegeleverde scan',old:a=>`De wolken lopen achter op het zonlicht: deze scan is ${a} oud.`,
   det:(l,c)=>`Land ${l}, wolken ${c}`,per:' per pixel',sharp:(a,b)=>` (verscherpen ${a}/${b})`,
   sun:'Zon',st:['dag','burgerlijke schemering','nautische schemering','astronomische schemering','nacht'],noData:'Hier geen betrouwbare wolkendata',opac:n=>`Wolkendichtheid ${n}%`,
-  updating:'Bijwerken…',wait:t=>`Verversen over ${t}`,refresh:'Wolken verversen',newest:t=>`Dit is al de nieuwste scan. De volgende is die van ${t}.`,checking:'EUMETSAT controleren…',
+  updating:'Bijwerken…',wait:t=>`Verversen kan over ${t}`,refresh:'Wolken verversen',newest:t=>`Dit is al de nieuwste scan. De volgende is die van ${t}.`,checking:'EUMETSAT controleren…',
   loadingScan:t=>`Scan van ${t} laden…`,shown:t=>`Je ziet nu de scan van ${t}.`,none:t=>`Nog geen nieuwere scan. De laatste van EUMETSAT is die van ${t}.`,failed:'EUMETSAT gaf geen goed antwoord. De huidige wolken blijven staan.'}};
 let L;
 function setLang(code){
@@ -422,11 +422,12 @@ async function sharpenClouds(){for(const t of TIER.cloud.slice(1)){if(!fits(t)||
    Automatic and manual refreshes share one path:
    - one at a time (busy);
    - no request at all while a newer scan can't exist yet (they are 3 h apart);
-   - 60 s between checks; after a failure 1, 2, 4, 8, 15 min, or the server's Retry-After.
+   - automatic checks every 10 min, manual ones at most every 5 min; after a failure 5, 10, 15 min,
+     or the server's Retry-After.
      The failure wait is kept in localStorage, so reloading or a second tab doesn't get round it;
    - image tiles are only downloaded when the scan time has changed or sharpening was cut short;
    - hidden tabs don't check. */
-const PERIOD=3*36e5,COOL=6e4,AUTO=6e5,hm=t=>new Date(t).toISOString().slice(11,16)+' UTC';
+const PERIOD=3*36e5,COOL=3e5,AUTO=6e5,hm=t=>new Date(t).toISOString().slice(11,16)+' UTC';
 let busy=false,coolUntil=0,timer=0,due=false,said=0;
 const guard=(v)=>{try{if(v===undefined){const g=JSON.parse(localStorage.getItem('earth-guard'))||{};return {fails:+g.fails||0,until:Math.min(+g.until||0,Date.now()+36e5)}}localStorage.setItem('earth-guard',JSON.stringify(v))}catch{}return v||mem};
 const mem={fails:0,until:0};
