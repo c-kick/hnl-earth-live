@@ -68,7 +68,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 <div id="load" data-t="loading">Loading Earth…</div>
 <div class="panel" id="info">
 <h1 data-t="title">Earth right now</h1>
-<p id="clock">--:--:-- <small>UTC</small></p>
+<p id="clock">--:--:-- <small id="zone"></small></p>
 <dl><dt data-t="sunAt">Sun overhead at</dt><dd id="sub">–</dd><dt data-t="scan">Cloud scan</dt><dd id="scan">–</dd><dt data-t="feed">Cloud feed</dt><dd id="feed">–</dd><dt data-t="detail">Detail</dt><dd id="det">–</dd></dl>
 <p id="note"></p>
 <p id="act"><button id="tr">Refresh clouds</button> <button id="lang" lang="nl">Nederlands</button> <span id="msg" role="status"></span></p>
@@ -482,15 +482,18 @@ el.addEventListener('pointermove',e=>{point=[e.clientX,e.clientY];probe()});
 el.addEventListener('pointerdown',e=>{point=[e.clientX,e.clientY];probe()});
 el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){point=null;probe()}});
 const age=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=m/1440|0,h=(m%1440)/60|0;return (d?`${d} ${L.d} ${h} ${L.h}`:h?`${h} ${L.h} ${m%60} ${L.min}`:`${m} ${L.min}`).replaceAll(' ','\u00a0')};
+// All times on screen are in the device's own time zone; requests to EUMETSAT stay in UTC
+const local=(t,o)=>new Intl.DateTimeFormat(L===TEXT.nl?'nl-NL':'en-GB',{hourCycle:'h23',...o}).format(t);
+const zone=t=>new Intl.DateTimeFormat('en-GB',{timeZoneName:'short'}).formatToParts(t).find(p=>p.type==='timeZoneName').value;
 function tick(){
   const now=Date.now(),d=new Date(now),s=subsolar(now);sun.copy(dir(s.lat,s.lon));
   const old=lune&&lune.lon;setMoon(now);
   if(mode==='moon'&&!fly){if(track)go('moon',true);else cam.position.applyAxisAngle(cam.up,(lune.lon-old)*rad)} // the Earth turns, the Moon stays in view
   {const e=lune.elong,near=a=>Math.abs((e-a+540)%360-180)<6.1,i=near(0)?0:near(90)?2:near(180)?4:near(270)?6:e<90?1:e<180?3:e<270?5:7,km=Math.round(lune.dist*6.37814)+L.thou+'000 km';
   $('mphase').textContent=L.phase[i];$('minfo').textContent=Math.round(lune.lit*100)+'% · '+km;$('moon').title=L.moonGo}
-  $('clock').firstChild.data=d.toISOString().slice(11,19)+' ';$('sub').textContent=ll(s.lat,s.lon);
+  $('clock').firstChild.data=local(d,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' ';$('zone').textContent=zone(d);$('sub').textContent=ll(s.lat,s.lon);
   if(scanAt){const t=new Date(scanAt);
-    $('scan').textContent=t.toLocaleDateString(L===TEXT.nl?'nl-NL':'en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+', '+t.toISOString().slice(11,16)+` UTC (${L.ago(age(now-scanAt))})`;
+    $('scan').textContent=local(t,{day:'numeric',month:'short'})+', '+hm(t)+` (${L.ago(age(now-scanAt))})`;
     $('feed').textContent=live?L.live:L.bundled;
     $('note').textContent=now-scanAt>9*36e5?L.old(age(now-scanAt)):''}
   probe();button();
@@ -524,7 +527,7 @@ async function sharpenClouds(){for(const t of TIER.cloud.slice(1)){if(!fits(t)||
    - after a failure 5, 10, 15 min, or the server's Retry-After;
    - both waits and the downloaded scan survive a reload, so reloading causes no new requests;
    - hidden tabs don't check. */
-const PERIOD=3*36e5,COOL=3e5,AUTO=6e5,hm=t=>new Date(t).toISOString().slice(11,16)+' UTC';
+const PERIOD=3*36e5,COOL=3e5,AUTO=6e5,hm=t=>local(t,{hour:'2-digit',minute:'2-digit'});
 let busy=false,timer=0,due=false,said=0;
 const guard=(v)=>{try{if(v===undefined){const g=JSON.parse(localStorage.getItem('earth-guard'))||{};return {fails:+g.fails||0,until:Math.min(+g.until||0,Date.now()+36e5)}}localStorage.setItem('earth-guard',JSON.stringify(v))}catch{}return v||mem};
 const mem={fails:0,until:0};
