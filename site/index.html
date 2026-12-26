@@ -61,6 +61,12 @@ input[type=file]{font:inherit;font-size:16px;max-width:100%;min-height:44px;marg
 <p id="err" role="alert"></p><button id="shut">Close</button></dialog>
 <div class="panel" id="probe" aria-live="off"></div>
 
+<script>
+// If start-up fails, say why instead of showing "Loading" forever
+{const fail=()=>{const e=document.getElementById('load');if(!e)return;let gl;try{gl=document.createElement('canvas').getContext('webgl2')}catch{}
+  e.textContent=gl?'The globe could not start. Reload to try again.':'This browser has no WebGL2, which the globe needs.'};
+addEventListener('error',fail);addEventListener('unhandledrejection',fail)}
+</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script type="module" async>
 import * as THREE from 'three';
