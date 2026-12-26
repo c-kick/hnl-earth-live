@@ -34,7 +34,7 @@ button[aria-pressed=false]{color:#8b98a3;text-decoration:line-through}
 #ctl span{display:none}
 button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
-@media(max-width:640px){#probe{bottom:auto;top:124px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
+@media(max-width:640px){#probe{bottom:auto;top:172px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
 /* Large screens: one sidebar on the left, the globe moves right (see WIDE in the script) */
 @media(min-width:900px) and (min-height:700px){
 #ctl{left:max(24px,env(safe-area-inset-left,0px));right:auto;top:22px;width:272px;align-items:stretch;gap:18px}
@@ -51,6 +51,15 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 @media(min-width:900px) and (min-height:700px) and (max-height:760px){
 #ctl{top:16px;gap:12px}#ctl button{min-height:44px}#ctl .layers button{min-height:40px}#clock{font-size:40px;margin-bottom:4px}
 }
+/* Live Moon, drawn by the script over the <i>. Smaller screens get a Moon button instead */
+#moon{display:none}
+@media(min-width:900px) and (min-height:700px){
+#ctl .mv{display:none}
+#moon:not([hidden]){position:fixed;right:24px;top:20px;display:grid;justify-items:end;padding:0;background:none;border:0;line-height:1.3;text-align:right;text-shadow:0 1px 6px #000,0 0 2px #000}
+#moon i{width:96px;height:96px;margin-bottom:6px}#moon b{font-size:17px;font-weight:500}#moon span{color:var(--dim);font-size:15px;font-weight:400}
+.mm #moon i{display:none}.mm #moon{pointer-events:none}
+}
+.card #moon:not([hidden]){display:none}
 /* ?card: only the globe, the credits and the "clouds are old" warning */
 .card #ctl,.card #probe,.card #act,.card h1,.card #clock,.card dl,.card #info::before{display:none}
 .card #info{left:10px;right:10px;bottom:6px;width:auto;text-align:center}.card #src{font-size:11px;line-height:1.3;margin:0;opacity:.75}
@@ -63,12 +72,13 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 <dl><dt data-t="sunAt">Sun overhead at</dt><dd id="sub">–</dd><dt data-t="scan">Cloud scan</dt><dd id="scan">–</dd><dt data-t="feed">Cloud feed</dt><dd id="feed">–</dd><dt data-t="detail">Detail</dt><dd id="det">–</dd></dl>
 <p id="note"></p>
 <p id="act"><button id="tr">Refresh clouds</button> <button id="lang" lang="nl">Nederlands</button> <span id="msg" role="status"></span></p>
-<p id="src"><span data-t="credClouds">Clouds: IR 10.8 µm geostationary mosaic</span>, © <a href="https://view.eumetsat.int">EUMETSAT</a>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
+<p id="src"><span data-t="credClouds">Clouds: IR 10.8 µm geostationary mosaic</span>, © <a href="https://view.eumetsat.int">EUMETSAT</a>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
 </div>
 <div class="panel" id="ctl">
-<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button></div>
+<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button></div>
 <div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button></div>
 </div>
+<button id="moon" data-v="moon" hidden><i></i><b id="mphase"></b><span id="minfo"></span></button>
 <div class="panel" id="probe" aria-live="off"></div>
 
 <script>
@@ -76,8 +86,8 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
    Order: ?lang=nl or ?lang=en, then the visitor's choice, then the browser's language. */
 const TEXT={
 en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
-  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',clouds:'Clouds',air:'Atmosphere',lights:'City lights',
-  credClouds:'Clouds: IR 10.8 µm geostationary mosaic',credLand:'Land: NASA Blue Marble, December 2004. City lights and relief',credEnd:'adapted',
+  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',
+  credClouds:'Clouds: IR 10.8 µm geostationary mosaic',credLand:'Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief',credEnd:'adapted',
   canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
   noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
   N:'N',S:'S',E:'E',W:'W',dot:'.',sep:', ',ago:a=>`${a} ago`,d:'d',h:'h',min:'min',
@@ -87,8 +97,8 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   updating:'Updating…',wait:t=>`Can refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
-  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',
-  credClouds:'Wolken: geostationair IR-mozaïek (10,8 µm)',credLand:'Land: NASA Blue Marble, december 2004. Stadslichten en reliëf',credEnd:'bewerkt',
+  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',
+  credClouds:'Wolken: geostationair IR-mozaïek (10,8 µm)',credLand:'Land: NASA Blue Marble, december 2004. Maan: NASA LRO. Stadslichten en reliëf',credEnd:'bewerkt',
   canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
   noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
   N:'NB',S:'ZB',E:'OL',W:'WL',dot:',',sep:' · ',ago:a=>`${a} geleden`,d:'d',h:'u',min:'min',
@@ -127,6 +137,7 @@ const TIER={
   day:[[1024,512,1,1,()=>'day1'],[2700,1350,1,1,()=>'day3'],[5400,2700,4,2,(i,j)=>`day5-${i}-${j}`]],
   surf:[[1024,512,1,1,()=>'surf1'],[5400,2700,4,2,(i,j)=>`surf5-${i}-${j}`]],
   night:[[1024,512,1,1,()=>'night1'],[4096,2048,1,1,()=>'night4']],
+  moon:[[1024,512,1,1,()=>'moon1']], // R: brightness, G: height
   cloud:[[1024,512,1,1,()=>'cloud1'],[3840,1920,2,1,(i,j)=>`cloud4-${i}-${j}`],[7680,3840,4,2,(i,j)=>`cloud8-${i}-${j}`]]};
 // In the standalone build a file is an inline <script type="text/plain" id="f-name"> that may still be arriving.
 const INLINE=false;
@@ -145,6 +156,17 @@ function subsolar(ms){
   const ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam))/rad, lat=Math.asin(Math.sin(eps)*Math.sin(lam))/rad;
   const gmst=(18.697374558+24.06570982441908*n)*15, lon=((ra-gmst)%360+540+360)%360-180;
   return {lat,lon};
+}
+// Low-precision lunar position (Astronomical Almanac), about 0.3 deg and 0.3% in distance
+function moonAt(ms){
+  const n=ms/864e5+2440587.5-2451545,T=n/36525,s=(a,b)=>Math.sin((a+b*T)*rad),c=(a,b)=>Math.cos((a+b*T)*rad);
+  const lam=218.32+481267.881*T+6.29*s(135,477198.87)-1.27*s(259.3,-413335.36)+.66*s(235.7,890534.22)+.21*s(269.9,954397.74)-.19*s(357.5,35999.05)-.11*s(186.5,966404.03);
+  const bet=(5.13*s(93.3,483202.02)+.28*s(228.2,960400.89)-.28*s(318.3,6003.15)-.17*s(217.6,-407332.21))*rad;
+  const par=.9508+.0518*c(135,477198.87)+.0095*c(259.3,-413335.36)+.0078*c(235.7,890534.22)+.0028*c(269.9,954397.74);
+  const eps=(23.439-4e-7*n)*rad,l=lam*rad,x=Math.cos(bet)*Math.cos(l),y=Math.cos(eps)*Math.cos(bet)*Math.sin(l)-Math.sin(eps)*Math.sin(bet),z=Math.sin(eps)*Math.cos(bet)*Math.sin(l)+Math.cos(eps)*Math.sin(bet);
+  const gmst=(18.697374558+24.06570982441908*n)*15,wrap=a=>((a%360)+540)%360-180;
+  const g=(357.528+.9856003*n)*rad,sunLam=280.46+.9856474*n+1.915*Math.sin(g)+.02*Math.sin(2*g),el=((lam-sunLam)%360+360)%360;
+  return {lat:Math.asin(z)/rad,lon:wrap(Math.atan2(y,x)/rad-gmst),dist:1/Math.sin(par*rad),lit:(1-Math.cos(bet)*Math.cos(el*rad))/2,elong:el,poleLon:wrap(270-gmst)};
 }
 // Earth-fixed frame, matching SphereGeometry's UVs: lon 0 = +x, north = +y, 90E = -z
 const dir=(lat,lon)=>new THREE.Vector3(Math.cos(lat*rad)*Math.cos(lon*rad),Math.sin(lat*rad),-Math.cos(lat*rad)*Math.sin(lon*rad));
@@ -210,7 +232,7 @@ const scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,.05,400);
 const ctl=new OrbitControls(cam,el);Object.assign(ctl,{enableDamping:true,dampingFactor:.06,enablePan:false,minDistance:1.25,maxDistance:12});
 const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
 const sun=new THREE.Vector3(1,0,0),aniso=R.capabilities.getMaxAnisotropy();
-const gl=R.getContext(),FMT={day:[gl.SRGB8_ALPHA8,gl.RGBA],surf:[gl.RG8,gl.RG],night:[gl.R8,gl.RED],cloud:[gl.R8,gl.RED]};
+const gl=R.getContext(),FMT={day:[gl.SRGB8_ALPHA8,gl.RGBA],surf:[gl.RG8,gl.RG],night:[gl.R8,gl.RED],cloud:[gl.R8,gl.RED],moon:[gl.RG8,gl.RG]};
 const maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE),afExt=gl.getExtension('EXT_texture_filter_anisotropic');
 // Raw GL, because three.js would upload an 8K image in one blocking call
 function alloc(kind,w,h){
@@ -240,14 +262,16 @@ function show(kind,b){const old=U[kind].value;U[kind].value=new THREE.ExternalTe
   uploads[kind]=b.w;if(kind==='cloud')U.cpx.value.set(1/b.w,1/b.h);R.resetState();drawn=0}
 const baseTex=new THREE.DataTexture(new Uint8Array(CW*CH*4),CW,CH);
 Object.assign(baseTex,{wrapS:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearFilter});
-const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1}};
+const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},moon:{value:null},toMoon:{value:new THREE.Vector3(1,0,0)},shine:{value:0},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1}};
 
 const common=`
 #define PI 3.14159265
-const vec3 BR=vec3(36.9,86.,211.); const float BM=26.; const vec3 BO=vec3(4.1,12.,.54);
-const float HR=.001256,HM=.000188,RA=1.0125;
+// Real optical depth, but spread over 2.6 times the real height: at true scale the
+// atmosphere is only two or three pixels thick when the whole globe is in view
+const vec3 BR=vec3(14.,32.7,80.2); const float BM=9.9; const vec3 BO=vec3(1.56,4.57,.205);
+const float HR=.0033,HM=.0005,RA=1.032;
 float airmass(float mu){mu=max(mu,-.02);return 1./(mu+.15*pow(93.885-degrees(acos(clamp(mu,-1.,1.))),-1.253));}
-vec3 sunlight(float mu){float m=airmass(mu);return exp(-(BR*HR*1.0+BM*HM+BO*.0012)*m)*smoothstep(-.018,.012,mu);}
+vec3 sunlight(float mu){float m=airmass(mu);return exp(-(BR*HR*1.0+BM*HM+BO*.0032)*m)*smoothstep(-.018,.012,mu);}
 `;
 const earth=new THREE.Mesh(new THREE.SphereGeometry(1,256,128),new THREE.ShaderMaterial({uniforms:U,
 vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -308,13 +332,13 @@ void main(){
 scene.add(earth);
 
 // Single-scattering atmosphere: Rayleigh + Mie + ozone, premultiplied over the surface
-const air=new THREE.Mesh(new THREE.SphereGeometry(1.0125,192,96),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,
+const air=new THREE.Mesh(new THREE.SphereGeometry(1.033,192,96),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,
 blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
 vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:common+`
 varying vec3 p;uniform vec3 sun;
-vec2 hit(vec3 o,vec3 d,float r){float b=dot(o,d),q=b*b-dot(o,o)+r*r;return q<0.?vec2(1e9,-1e9):vec2(-b-sqrt(q),-b+sqrt(q));}
-vec3 dens(float h){return vec3(exp(-h/HR),exp(-h/HM),max(0.,1.-abs(h-.0039)/.0024));}
+vec2 hit(vec3 o,vec3 d,float r){float b=dot(o,d);vec3 n=o-b*d;float q=r*r-dot(n,n);return q<0.?vec2(1e9,-1e9):vec2(-b-sqrt(q),-b+sqrt(q));}
+vec3 dens(float h){return vec3(exp(-h/HR),exp(-h/HM),max(0.,1.-abs(h-.0103)/.0063));}
 vec3 tau(vec3 o){ // optical depth towards the sun, samples packed near the start
   vec2 g=hit(o,sun,.9995);if(g.x>0.&&g.x<1e8)return vec3(1e3);
   float t=hit(o,sun,RA).y,last=0.;vec3 s=vec3(0);
@@ -322,26 +346,50 @@ vec3 tau(vec3 o){ // optical depth towards the sun, samples packed near the star
 void main(){
   vec3 o=cameraPosition,d=normalize(p-o);vec2 a=hit(o,d,RA),g=hit(o,d,1.);
   float t0=max(a.x,0.),t1=g.x<1e8?g.x:a.y;if(t1<=t0)discard;
-  const int N=16;float dt=(t1-t0)/float(N);vec3 od=vec3(0),r=vec3(0),m=vec3(0);
+  const int N=20;float dt=(t1-t0)/float(N);vec3 od=vec3(0),r=vec3(0),m=vec3(0);
   for(int i=0;i<N;i++){vec3 q=o+d*(t0+(float(i)+.5)*dt);vec3 k=dens(length(q)-1.)*dt;od+=k*.5;
     vec3 T=od+tau(q),A=exp(-(BR*T.x+BM*1.1*T.y+BO*T.z*.45));r+=k.x*A;m+=k.y*A;od+=k*.5;}
   float c=dot(d,sun),pr=.0597*(1.+c*c),G=.76,pm=.1194*(1.-G*G)*(1.+c*c)/((2.+G*G)*pow(1.+G*G-2.*G*c,1.5));
-  vec3 L=(r*BR*(pr+.012)+m*BM*pm)*PI*1.25;
+  vec3 L=(r*BR*(pr+.012)+m*BM*pm)*PI*1.35;
   vec3 tr=exp(-(BR*od.x+BM*od.y));
   gl_FragColor=vec4(L,g.x<1e8?1.-dot(tr,vec3(.33)):0.);
 }`}));
 air.renderOrder=2;scene.add(air);
+
+// Moon: true size, distance, phase and orientation (libration left out). Unit: Earth radii
+const moonMat=new THREE.ShaderMaterial({uniforms:U,
+vertexShader:`varying vec3 p,w;void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
+fragmentShader:`varying vec3 p,w;uniform vec3 sun,toMoon;uniform float shine;uniform sampler2D moon;uniform mat4 modelMatrix;
+void main(){vec3 n=normalize(p);vec2 uv=vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265);
+  vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);vec2 e=vec2(1./1024.,1./512.);
+  float hx=textureGrad(moon,uv+vec2(e.x,0),dx,dy).g-textureGrad(moon,uv-vec2(e.x,0),dx,dy).g,hy=textureGrad(moon,uv-vec2(0,e.y),dx,dy).g-textureGrad(moon,uv+vec2(0,e.y),dx,dy).g;
+  vec3 E=normalize(cross(vec3(0,1,0),n)),B=n-1.4*(E*hx/max(length(n.xz),.2)+cross(n,E)*hy);
+  mat3 m=mat3(modelMatrix);vec3 N=normalize(m*n),S=normalize(m*B),V=normalize(cameraPosition-w);
+  float a=pow(textureGrad(moon,uv,dx,dy).r,2.2),u0=max(dot(S,sun),0.),u=max(dot(N,V),.02);
+  // Lommel-Seeliger: moon dust scatters so that a full moon looks flat, not shaded like a ball
+  float lit=mix(u0,2.*u0/(u0+u),.7)*smoothstep(-.02,.06,dot(N,sun));
+  gl_FragColor=vec4(a*(vec3(1.,.97,.92)*1.7*lit+vec3(.5,.7,1.)*.03*shine*max(dot(N,-toMoon),0.)),1.);}`});
+const moonGeo=new THREE.SphereGeometry(.2727,96,48),moon=new THREE.Mesh(moonGeo,moonMat);moon.visible=false;scene.add(moon);
+// The same Moon seen from Earth, for the top right corner
+const inset=new THREE.Scene,moon2=new THREE.Mesh(moonGeo,moonMat),mcam=new THREE.OrthographicCamera(-.285,.285,.285,-.285,1,100),rt2=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
+inset.add(moon2);let lune=null;
+function setMoon(ms){
+  lune=moonAt(ms);const d=dir(lune.lat,lune.lon),x=d.clone().negate(),y=dir(66.56,lune.poleLon);y.addScaledVector(x,-y.dot(x)).normalize();
+  moon.position.copy(d).multiplyScalar(lune.dist);moon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y)));
+  moon2.position.copy(moon.position);moon2.quaternion.copy(moon.quaternion);mcam.lookAt(moon.position);U.toMoon.value.copy(d);U.shine.value=1-lune.lit;
+}
 
 // Sun disc and glare
 const disc=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
 vertexShader:`varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:`varying vec2 u;void main(){float r=length(u);float g=max(0.,1.-r);gl_FragColor=vec4(vec3(1.,.95,.86)*(30.*smoothstep(.024,.018,r)+.0035/(r*r+.0016)*g*g),1.);}`}));
 scene.add(disc);
+let stars;
 { // star field (decorative)
   const n=2600,a=new Float32Array(n*3),c=new Float32Array(n*3);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
   for(let i=0;i<n;i++){const z=rnd()*2-1,t=rnd()*6.2832,q=Math.sqrt(1-z*z);a.set([q*Math.cos(t)*300,z*300,q*Math.sin(t)*300],i*3);const b=.03+.55*rnd()**7,w=rnd();c.set([b*(.85+.3*w),b,b*(1.15-.3*w)],i*3)}
   const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(a,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
-  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true})));
+  stars=new THREE.Points(g,new THREE.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true}));stars.frustumCulled=false;scene.add(stars);
 }
 const post=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:rt.texture}},depthTest:false,
 vertexShader:`varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -349,28 +397,53 @@ fragmentShader:`varying vec2 u;uniform sampler2D t;void main(){vec3 x=texture2D(
 x=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);x=mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));
 x+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(x,1.);}`}));
 post.frustumCulled=false;const pcam=new THREE.Camera,pscene=new THREE.Scene;pscene.add(post);
+const post2=new THREE.Mesh(post.geometry,new THREE.ShaderMaterial({uniforms:{t:{value:rt2.texture}},depthTest:false,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+vertexShader:post.material.vertexShader,fragmentShader:post.material.fragmentShader.replace('vec4(x,1.)','vec4(x,texture2D(t,u).a)')})),pscene2=new THREE.Scene;post2.frustumCulled=false;pscene2.add(post2);
 
 /* ---------- View ---------- */
 // home: still at the start view, so refit on resize
 let W=0,H=0,fly=null,drawn=0,home=false;const still=matchMedia('(prefers-reduced-motion:reduce)');
 const WIDE=matchMedia('(min-width:900px) and (min-height:700px)'),shift=()=>WIDE.matches?.1:.07; // keep in step with the CSS
+const FIT=1.02,FAR=50; // globe plus visible haze; camera distance in the Moon view
+let mode='',track=false,spot=null; // track: the Moon view follows the Moon until someone rotates it
+const baseFov=()=>W<H?Math.min(60,2*Math.atan(Math.tan(16*rad)*H/W*.92)/rad):32;
+const half=(d,fov)=>Math.tan(Math.asin(FIT/d))/Math.tan(fov*rad/2),fovFor=(d,h)=>2*Math.atan(Math.tan(Math.asin(FIT/d))/h)/rad; // globe radius on screen, in half screen heights
+const side=()=>(CARD||W<=640?1:1-2*shift())*W/H; // room right of the globe's centre
+// Where the Moon goes on screen in the Moon view (in globe radii), and how large the globe is then
+const moonSpot=()=>{const a=side(),m=a>1?[1.3,.55]:[.92,.98];return [...m,Math.min(.97*a/(m[0]+.2),a>1?.9:.8)]};
+const limits=()=>Object.assign(ctl,mode==='moon'?{minDistance:15,maxDistance:52}:{minDistance:1.25,maxDistance:12});
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);const p=R.getPixelRatio();rt.setSize(W*p,H*p);cam.aspect=W/H;
-  cam.fov=W<H?Math.min(60,2*Math.atan(Math.tan(16*rad)*H/W*.92)/rad):32;
-  CARD?cam.setViewOffset(W,H,0,H*.02,W,H):W>640?cam.setViewOffset(W,H,-W*shift(),0,W,H):cam.setViewOffset(W,H,0,H*.03,W,H);cam.updateProjectionMatrix();drawn=0;if(home)go('home',true)}
+  cam.fov=mode==='moon'?fovFor(FAR,moonSpot()[2]):baseFov();
+  CARD?cam.setViewOffset(W,H,0,H*.02,W,H):W>640?cam.setViewOffset(W,H,-W*shift(),0,W,H):cam.setViewOffset(W,H,0,H*.03,W,H);cam.updateProjectionMatrix();drawn=0;
+  if(fly||home||track){const n=fly?fly.name:mode||'home';fly=null;go(n,true)}place()}
+function place(){const b=$('moon').firstElementChild.getBoundingClientRect(),p=R.getPixelRatio();spot=b.width?[b.left,H-b.bottom,b.width]:null;if(spot&&rt2.width!==b.width*p)rt2.setSize(b.width*p,b.width*p);drawn=0}
 addEventListener('resize',size);size();
 // Distance at which the globe with its atmosphere just fits, allowing for the off-centre placement in size()
-const fitDist=()=>{const room=CARD?Math.min(.94,W/H):W>640?Math.min(1,(1-2*shift())*W/H):Math.min(.94,W/H);return 1.0125/Math.sin(Math.atan(Math.tan(cam.fov*rad/2)*room*.95))};
-const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165]};
-function go(name,now){const [la,lo]=views[name](subsolar(Date.now())),to=dir(la,lo),r=name==='home'?fitDist():4.1;home=name==='home';
+const fitDist=()=>{const room=CARD||W<=640?Math.min(.94,W/H):Math.min(1,side());return FIT/Math.sin(Math.atan(Math.tan(baseFov()*rad/2)*room*.95))};
+// Camera position behind the Earth from which the Moon lands on moonSpot()
+function moonView(){
+  const M=moon.position,[mx,my]=moonSpot();let z=M.length(),f;for(let i=0;i<8;i++){f=(FAR+z)/FAR;z=Math.sqrt(M.lengthSq()-(mx*mx+my*my)*f*f)}
+  const x=mx*f,y=my*f,q=Math.atan2(z,y),b=Math.acos(Math.max(-1,Math.min(1,M.y/Math.hypot(y,z)))),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  const la=[b-q,-b-q].map(wrap).sort((m,n)=>Math.abs(m)-Math.abs(n))[0],lo=Math.atan2(-M.z,M.x)-Math.atan2(x,-y*Math.sin(la)-z*Math.cos(la));
+  return [la/rad,lo/rad];
+}
+const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],moon:moonView};
+function go(name,now){
+  const [la,lo]=views[name](subsolar(Date.now())),b=dir(la,lo),toMoon=name==='moon',far=toMoon||mode==='moon';
+  const r1=toMoon?FAR:name==='home'?fitDist():4.1,f1=toMoon?fovFor(FAR,moonSpot()[2]):baseFov();
+  home=name==='home';track=toMoon;
+  if(toMoon!==(mode==='moon')){mode=toMoon?'moon':'';document.body.classList.toggle('mm',toMoon);place()}
   ctl._sphericalDelta.set(0,0,0); // drop leftover spin from a drag, or it pushes the view off target
-  if(now||still.matches){cam.position.copy(to.multiplyScalar(r));ctl.update();drawn=0}
-  else fly={a:cam.position.clone().normalize(),b:to,r0:cam.position.length(),r1:r,t:performance.now()}}
+  if(now||still.matches){fly=null;limits();cam.fov=f1;cam.updateProjectionMatrix();cam.position.copy(b.multiplyScalar(r1));ctl.update();drawn=0;return}
+  Object.assign(ctl,{minDistance:1.25,maxDistance:55});const r0=cam.position.length();
+  fly={name,a:cam.position.clone().normalize(),b,r0,r1,h0:half(r0,cam.fov),h1:half(r1,f1),f1,far,T:far?2600:1400,t:performance.now()};
+}
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 for(const [id,k] of [['tc','kc'],['ta','ka'],['tl','kl']])$(id).onclick=e=>{const on=U[k].value?0:1;U[k].value=on;e.currentTarget.setAttribute('aria-pressed',!!on);air.visible=!!U.ka.value;drawn=0};
-ctl.addEventListener('start',()=>{fly=null;home=false});ctl.addEventListener('change',()=>drawn=0);
+ctl.addEventListener('start',()=>{if(fly){if(fly.far)return;fly=null;limits()}home=track=false});ctl.addEventListener('change',()=>drawn=0);
 el.addEventListener('keydown',e=>{const s=new THREE.Spherical().setFromVector3(cam.position),k={ArrowLeft:[-.08,0],ArrowRight:[.08,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];
   if(k){s.theta+=k[0];s.phi+=k[1]}else if(e.key==='+'||e.key==='=')s.radius*=.92;else if(e.key==='-')s.radius/=.92;else return;
-  e.preventDefault();fly=null;home=false;s.radius=Math.min(12,Math.max(1.25,s.radius));s.makeSafe();cam.position.setFromSpherical(s);ctl.update();drawn=0});
+  e.preventDefault();if(fly?.far)return;fly=null;home=track=false;limits();s.radius=Math.min(ctl.maxDistance,Math.max(ctl.minDistance,s.radius));s.makeSafe();cam.position.setFromSpherical(s);ctl.update();drawn=0});
 
 /* ---------- Readouts ---------- */
 const num=(v,d=1)=>v.toFixed(d).replace('-','−').replace('.',L.dot),deg=(v,p,n)=>num(Math.abs(v))+'° '+(v<0?n:p),ll=(a,o)=>deg(a,L.N,L.S)+L.sep+deg(o,L.E,L.W);
@@ -391,6 +464,10 @@ el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){point=null;pr
 const age=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=m/1440|0,h=(m%1440)/60|0;return (d?`${d} ${L.d} ${h} ${L.h}`:h?`${h} ${L.h} ${m%60} ${L.min}`:`${m} ${L.min}`).replaceAll(' ','\u00a0')};
 function tick(){
   const now=Date.now(),d=new Date(now),s=subsolar(now);sun.copy(dir(s.lat,s.lon));
+  const old=lune&&lune.lon;setMoon(now);
+  if(mode==='moon'&&!fly){if(track)go('moon',true);else cam.position.applyAxisAngle(cam.up,(lune.lon-old)*rad)} // the Earth turns, the Moon stays in view
+  {const e=lune.elong,near=a=>Math.abs((e-a+540)%360-180)<6.1,i=near(0)?0:near(90)?2:near(180)?4:near(270)?6:e<90?1:e<180?3:e<270?5:7,km=Math.round(lune.dist*6.37814)+L.thou+'000 km';
+  $('mphase').textContent=L.phase[i];$('minfo').textContent=Math.round(lune.lit*100)+'% · '+km;$('moon').title=L.moonGo}
   $('clock').firstChild.data=d.toISOString().slice(11,19)+' ';$('sub').textContent=ll(s.lat,s.lon);
   if(scanAt){const t=new Date(scanAt);
     $('scan').textContent=t.toLocaleDateString(L===TEXT.nl?'nl-NL':'en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+', '+t.toISOString().slice(11,16)+` UTC (${L.ago(age(now-scanAt))})`;
@@ -472,13 +549,18 @@ el.addEventListener('webglcontextlost',e=>{e.preventDefault();if(lite)return;try
 let lastSun=0;
 function frame(){
   requestAnimationFrame(frame);const t=performance.now();
-  if(fly){const k=Math.min(1,(t-fly.t)/1400),e=k*k*(3-2*k);
+  if(fly){const k=Math.min(1,(t-fly.t)/fly.T),e=k*k*(3-2*k);
     const q=new THREE.Quaternion().setFromUnitVectors(fly.a,fly.b),v=fly.a.clone().applyQuaternion(new THREE.Quaternion().slerp(q,e));
-    cam.position.copy(v.multiplyScalar(fly.r0+(fly.r1-fly.r0)*e));drawn=0;if(k===1)fly=null}
-  ctl.rotateSpeed=Math.min(1,(cam.position.length()-1)*.32);ctl.update();
+    const d=fly.far?fly.r0*(fly.r1/fly.r0)**e:fly.r0+(fly.r1-fly.r0)*e;cam.position.copy(v.multiplyScalar(d));
+    if(fly.far){cam.fov=k===1?fly.f1:fovFor(d,fly.h0+(fly.h1-fly.h0)*e);cam.updateProjectionMatrix()}
+    drawn=0;if(k===1){fly=null;limits()}}
+  ctl.rotateSpeed=mode==='moon'?.3:Math.min(1,(cam.position.length()-1)*.32);ctl.update();
   if(drawn&&t-lastSun<1000)return; // redraw on interaction, else once a second
-  drawn=1;lastSun=t;disc.position.copy(sun).multiplyScalar(110);disc.quaternion.copy(cam.quaternion);
-  R.setRenderTarget(rt);R.render(scene,cam);R.setRenderTarget(null);R.render(pscene,pcam);
+  drawn=1;lastSun=t;disc.position.copy(sun).multiplyScalar(110).add(cam.position);stars.position.copy(cam.position);disc.quaternion.copy(cam.quaternion);
+  R.setRenderTarget(rt);R.render(scene,cam);
+  const m=spot&&lune&&uploads.moon;if(m){R.setClearAlpha(0);R.setRenderTarget(rt2);R.render(inset,mcam);R.setClearAlpha(1)}
+  R.setRenderTarget(null);R.render(pscene,pcam);
+  if(m){R.autoClear=false;R.setViewport(...spot,spot[2]);R.render(pscene2,pcam);R.setViewport(0,0,W,H);R.autoClear=true}
 }
 try{
   const blobs={};const META=await Promise.all([fetch('clouds.json').then(r=>r.json()),...['day','surf','night','cloud'].map(async k=>{blobs[k]=await file(TIER[k][0][4]())})]).then(a=>a[0]);
@@ -489,6 +571,7 @@ try{
   const m=x.getImageData(0,0,CW,CH).data;landMask=new Uint8Array(CW*CH);for(let i=0;i<landMask.length;i++)landMask[i]=m[i*4+1];
   setClouds(analyse(await bitmap(blobs.cloud)),Date.parse(META.time),false);
   go('home',true);$('load').remove();detail();setInterval(tick,1000);frame();
+  file('moon1').then(b=>build('moon',TIER.moon[0],()=>b)).then(b=>{show('moon',b);moon.visible=true;$('moon').hidden=false;place()}).catch(()=>{});
   (async()=>{await sharpen('day').catch(()=>{});await sharpen('surf').catch(()=>{});await sharpen('night').catch(()=>{})})();
   (async()=>{await refresh();if(!live)await locked(()=>sharpenClouds().catch(()=>{}));schedule()})();
 }catch(e){$('load').textContent=L.noLoad(e.message)}
@@ -509,5 +592,5 @@ async function checkVersion(){
   }catch{}
 }
 if(BUILD!=='dev'){setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()})}
-window.__earth={checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard};
+window.__earth={checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard,moon,moonAt,setMoon};
 </script></body></html>

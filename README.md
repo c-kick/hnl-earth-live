@@ -4,6 +4,8 @@ A three.js globe showing the Earth as it is lit at this moment, with live cloud 
 
 - **Sun:** computed in the browser every second.
 - **Clouds:** EUMETSAT's global infrared mosaic, one scan every 3 hours, fetched by the browser.
+- **Moon:** real position, phase and distance, computed in the browser (within about 0.3°). On large screens it is shown at the top right as seen from Earth, north up. Tapping it opens a view of Earth and Moon together, with true sizes and distance.
+- **Atmosphere:** single scattering (Rayleigh, Mie, ozone) with the real optical depth, drawn 2.6 times thicker than it really is, so that it can be seen.
 - **Loading:** a small texture set first, then sharper ones in the background.
 
 Live at <https://c-kick.github.io/hnl-earth-live/>.
@@ -54,5 +56,6 @@ In `site/index.html`, edit `home:()=>[52.2,5.3]` (latitude, longitude).
 
 - Clouds: EUMETSAT. `site/t/cloud*.jpg` contain modified EUMETSAT imagery (scan of 26 December 2026, 09:00 UTC). See the [EUMETSAT data policy](https://www.eumetsat.int/media/45173).
 - Land: NASA Blue Marble Next Generation, December 2004.
+- Moon: NASA CGI Moon Kit (LRO LROC and LOLA), brightness and elevation combined.
 - City lights, relief and water mask: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0, through the three.js examples; resized and recombined.
 - [three.js](https://threejs.org) r180, MIT; licence in `site/vendor/three/LICENSE`.
