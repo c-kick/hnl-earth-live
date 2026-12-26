@@ -6,6 +6,7 @@ A three.js globe showing the Earth as it is lit at this moment, with live cloud 
 - **Clouds:** EUMETSAT's global infrared mosaic, one scan every 3 hours, fetched by the browser.
 - **Moon:** real position, phase and distance, computed in the browser (within about 0.3°). On large screens it is shown at the top right as seen from Earth, north up. Tapping it opens a view of Earth and Moon together, with true sizes and distance.
 - **Atmosphere:** single scattering (Rayleigh, Mie, ozone) with the real optical depth, drawn 2.6 times thicker than it really is, so that it can be seen.
+- **City lights:** sharp under clear sky, a dimmer blurred glow under cloud. The lights are a static map; only the cloud over them is live.
 - **Loading:** a small texture set first, then sharper ones in the background.
 
 Live at <https://c-kick.github.io/hnl-earth-live/>.
