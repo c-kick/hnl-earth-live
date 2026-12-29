@@ -124,7 +124,7 @@ The code is available under the [MIT licence](LICENSE): use it for anything, als
 
 The images are not covered by that licence and have their own terms. The page shows the credits they ask for at the bottom, so please leave those in place.
 
-- Clouds: EUMETSAT. `site/t/cloud*.jpg` contain modified EUMETSAT imagery (scan of 26 December 2026, 09:00 UTC). See the [EUMETSAT data policy](https://www.eumetsat.int/media/45173).
+- Clouds: contains modified EUMETSAT data 2026. That goes for the live scans and for the bundled one in `site/t/cloud*.jpg` (26 December 2026, 09:00 UTC). The [EUMETSAT data policy](https://www.eumetsat.int/media/45173) applies.
 - Land: NASA Blue Marble Next Generation, December 2004.
 - Moon: NASA CGI Moon Kit (LRO LROC and LOLA), brightness and elevation combined.
 - City lights, relief and water mask: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0, through the three.js examples; resized and recombined.

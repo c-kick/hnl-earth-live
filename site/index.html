@@ -82,7 +82,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 <dl><dt data-t="sunAt">Sun overhead at</dt><dd id="sub">–</dd><dt data-t="scan">Cloud scan</dt><dd id="scan">–</dd><dt data-t="feed">Cloud feed</dt><dd id="feed">–</dd><dt data-t="detail">Detail</dt><dd id="det">–</dd></dl>
 <p id="note"></p>
 <p id="act"><button id="tr">Refresh clouds</button> <button id="lang" lang="nl">Nederlands</button> <span id="msg" role="status"></span></p>
-<p id="src"><span data-t="credClouds">Clouds: IR 10.8 µm geostationary mosaic</span>, © <a href="https://view.eumetsat.int">EUMETSAT</a>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
+<p id="src"><span data-t="credClouds">Clouds (IR 10.8 µm): contains modified</span> <a href="https://view.eumetsat.int">EUMETSAT</a> <span data-t="credData">data</span> <span id="cy">2026</span>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
 </div>
 <div class="panel" id="ctl">
 <div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button></div>
@@ -97,7 +97,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 const TEXT={
 en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
   views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',path:"Sun's path",nightLand:'Land at night',moonlight:'Moonlight',
-  credClouds:'Clouds: IR 10.8 µm geostationary mosaic',credLand:'Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief',credEnd:'adapted',
+  credClouds:'Clouds (IR 10.8 µm): contains modified',credData:'data',credLand:'Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief',credEnd:'adapted',
   canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
   noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
   N:'N',S:'S',E:'E',W:'W',dot:'.',sep:', ',ago:a=>`${a} ago`,d:'d',h:'h',min:'min',
@@ -108,7 +108,7 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
   views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',path:'Zonnebaan',nightLand:'Land bij nacht',moonlight:'Maanlicht',
-  credClouds:'Wolken: geostationair IR-mozaïek (10,8 µm)',credLand:'Land: NASA Blue Marble, december 2004. Maan: NASA LRO. Stadslichten en reliëf',credEnd:'bewerkt',
+  credClouds:'Wolken (IR 10,8 µm): bevat bewerkte',credData:'data',credLand:'Land: NASA Blue Marble, december 2004. Maan: NASA LRO. Stadslichten en reliëf',credEnd:'bewerkt',
   canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
   noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
   N:'NB',S:'ZB',E:'OL',W:'WL',dot:',',sep:' · ',ago:a=>`${a} geleden`,d:'d',h:'u',min:'min',
@@ -568,7 +568,8 @@ function tick(){
   {const e=lune.elong,near=a=>Math.abs((e-a+540)%360-180)<6.1,i=near(0)?0:near(90)?2:near(180)?4:near(270)?6:e<90?1:e<180?3:e<270?5:7,km=Math.round(lune.dist*6.37814)+L.thou+'000 km';
   $('mphase').textContent=L.phase[i];$('minfo').textContent=Math.round(lune.lit*100)+'% · '+km;$('moon').title=L.moonGo}
   $('clock').firstChild.data=local(d,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' ';$('zone').textContent=zone(d);$('sub').textContent=ll(s.lat,s.lon);
-  if(scanAt){const t=new Date(scanAt);
+  if(scanAt){const t=new Date(scanAt);$('cy').textContent=t.getUTCFullYear(); // credit as in article 6.3 of the EUMETSAT data policy
+
     $('scan').textContent=local(t,{day:'numeric',month:'short'})+', '+hm(t)+` (${L.ago(age(now-scanAt))})`;
     $('feed').textContent=live?L.live:L.bundled;
     $('note').textContent=now-scanAt>9*36e5?L.old(age(now-scanAt)):''}
