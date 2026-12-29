@@ -85,7 +85,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 </div>
 <div class="panel" id="ctl">
 <div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button></div>
-<div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><label class="sl"><b data-t="moonlight">Moonlight</b><input id="ml" type="range" min="0" max="100" step="5" value="40"><output for="ml">40</output></label><label class="sl"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="40"><output for="nl">40</output></label></div>
+<div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><label class="sl"><b data-t="moonlight">Moonlight</b><input id="ml" type="range" min="0" max="100" step="5" value="40"><output for="ml">40</output></label><label class="sl"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="10"><output for="nl">10</output></label></div>
 </div>
 <button id="moon" data-v="moon" hidden><i></i><b id="mphase"></b><span id="minfo"></span></button>
 <div class="panel" id="probe" aria-live="off"></div>
@@ -283,7 +283,7 @@ function show(kind,b){const old=U[kind].value;U[kind].value=new THREE.ExternalTe
   uploads[kind]=b.w;if(kind==='cloud')U.cpx.value.set(1/b.w,1/b.h);R.resetState();drawn=0}
 const baseTex=new THREE.DataTexture(new Uint8Array(CW*CH*4),CW,CH);
 Object.assign(baseTex,{wrapS:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearFilter});
-const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},moon:{value:null},toMoon:{value:new THREE.Vector3(1,0,0)},shine:{value:0},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1},kn:{value:.4},km:{value:.4}};
+const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},moon:{value:null},toMoon:{value:new THREE.Vector3(1,0,0)},shine:{value:0},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1},kn:{value:.1},km:{value:.4}};
 
 const common=`
 #define PI 3.14159265
@@ -490,7 +490,7 @@ function go(name,now){
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 for(const [id,k] of [['tc','kc'],['ta','ka'],['tl','kl']])$(id).onclick=e=>{const on=U[k].value?0:1;U[k].value=on;e.currentTarget.setAttribute('aria-pressed',!!on);air.visible=!!U.ka.value;drawn=0};
 // The two night sliders: ?moonlight= and ?night= (0 to 100) in the URL, then the visitor's choice, then the default
-for(const [id,u,key,def] of [['ml','km','moonlight',40],['nl','kn','night',40]]){
+for(const [id,u,key,def] of [['ml','km','moonlight',40],['nl','kn','night',10]]){
   const n=$(id),set=v=>{n.value=v;U[u].value=n.value/100;n.style.setProperty('--v',n.value+'%');n.nextElementSibling.textContent=n.value;drawn=0};
   let v=new URLSearchParams(location.search).get(key);try{v=v||localStorage.getItem('earth-'+key)}catch{}
   set(v!==null&&v!==''&&isFinite(v)?v:def);
