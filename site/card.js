@@ -66,7 +66,7 @@ class HnlEarthCard extends HTMLElement {
     const width = this.offsetWidth;
     if (!width) { requestAnimationFrame(() => this._update()); return; } // not laid out yet
     const c = this._config, q = new URLSearchParams();
-    if (c.view === 'globe' || (c.view !== 'full' && width < FULL_FROM)) q.set('card', '');
+    if (c.view === 'globe' || (c.view !== 'full' && width < FULL_FROM)) q.set('globe', '');
     for (const k of ['moonlight', 'night']) if (num(c[k]) !== null) q.set(k, c[k]);
     if (c.language) q.set('lang', c.language);
     // The location goes after the #: browsers don't send that to the server. One decimal is about 10 km,

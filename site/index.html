@@ -136,7 +136,8 @@ addEventListener('error',fail);addEventListener('unhandledrejection',fail)}
 <script type="module" async>
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const CARD=new URLSearchParams(location.search).has('card');document.body.classList.toggle('card',CARD);
+const CARD=['globe','card'].some(k=>new URLSearchParams(location.search).has(k)); // globe only; ?card is the old name
+document.body.classList.toggle('card',CARD);
 const $=i=>document.getElementById(i), rad=Math.PI/180;
 const BUILD='dev'; // replaced with the commit id by .github/workflows/pages.yml
 /* ---------- Texture tiers ----------
