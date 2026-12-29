@@ -1,6 +1,6 @@
 # Earth right now
 
-A three.js globe showing the Earth as it is lit at this moment, with live cloud cover. It starts centred on the Netherlands, fitted to the window.
+A three.js globe showing the Earth as it is lit at this moment, with live cloud cover. It starts centred on a place of your choice, fitted to the window.
 
 - **Sun:** computed in the browser every second.
 - **Clouds:** EUMETSAT's global infrared mosaic, one scan every 3 hours, fetched by the browser.
@@ -17,20 +17,45 @@ Live at <https://c-kick.github.io/hnl-earth-live/>.
 
 ## Home Assistant
 
+### Card that follows your home location
+
+1. Go to **Settings > Dashboards > ⋮ > Resources** and add:
+   - URL: `https://c-kick.github.io/hnl-earth-live/card.js`
+   - Type: **JavaScript module**
+2. Reload the page and add the card **Earth right now**, or use YAML:
+
+```yaml
+type: custom:hnl-earth-card
+```
+
+That's all: the globe starts centred on the home location set in Home Assistant. Everything below is optional, and can also be set in the visual editor.
+
+| Option | Default | |
+|---|---|---|
+| `entity` | | Centre on a zone, person or device tracker with coordinates instead |
+| `latitude`, `longitude` | | Centre on a fixed place; goes before `entity` |
+| `view` | `auto` | `full` (with controls), `globe` (globe only) or `auto`: controls from 700 px wide |
+| `moonlight`, `night` | | Slider values, 0 to 100 |
+| `language` | | `nl` or `en` |
+| `aspect_ratio` | `1` | For example `16:9`; ignored in Panel and Sections views, where the card fills its space |
+
+The location is rounded to 0.1 degree and put after the `#` in the URL. Browsers don't send that part to the server.
+
+### Webpage card
+
+Works without adding a resource. Home Assistant doesn't accept templates in `url`, so the location has to be typed in:
+
 ```yaml
 type: iframe
-url: https://c-kick.github.io/hnl-earth-live/?card
+url: https://c-kick.github.io/hnl-earth-live/?card#lat=52.2&lon=5.3
 aspect_ratio: "1"
 ```
 
-`?card` hides the buttons and readouts and centres the globe. Leave it out for the full page. The credits stay visible, as the texture licence asks.
+`?card` hides the controls and readouts. Leave it out where the page has plenty of room, such as a Panel view. The credits stay visible, as the texture licence asks.
 
-In a Panel view, where the page has the whole screen, use the full page and leave out `?card`:
+## Start location
 
-```yaml
-type: iframe
-url: https://c-kick.github.io/hnl-earth-live/
-```
+`#lat=48.9&lon=2.4` in the URL, in decimal degrees, south and west negative. `?lat=48.9&lon=2.4` works too, but is sent to the server. Without a valid location the globe starts at the Netherlands.
 
 ## Language
 
@@ -47,10 +72,6 @@ python3 -m http.server -d site 8000
 ```
 
 ES modules don't load from `file://`. The version check is off in local copies.
-
-## Changing the start view
-
-In `site/index.html`, edit `home:()=>[52.2,5.3]` (latitude, longitude).
 
 ## What the browser contacts
 

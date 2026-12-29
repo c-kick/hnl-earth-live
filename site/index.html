@@ -501,7 +501,19 @@ function moonView(){
   const la=[b-q,-b-q].map(wrap).sort((m,n)=>Math.abs(m)-Math.abs(n))[0],lo=Math.atan2(-M.z,M.x)-Math.atan2(x,-y*Math.sin(la)-z*Math.cos(la));
   return [la/rad,lo/rad];
 }
-const views={home:()=>[52.2,5.3],sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],moon:moonView};
+// Start view: #lat=..&lon=.. in the URL (the part after # never leaves the browser), ?lat=..&lon=.. as
+// an alternative, else the Netherlands
+function readHome(){
+  for(const part of [location.hash.slice(1),location.search]){
+    const q=new URLSearchParams(part),n=(...k)=>{for(const x of k){const v=(q.get(x)||'').trim().replace(',','.');if(v&&isFinite(v))return +v}return NaN};
+    const la=n('lat','latitude'),lo=n('lon','lng','long','longitude');
+    if(Math.abs(la)<=90&&Math.abs(lo)<=180)return [Math.max(-85,Math.min(85,la)),lo];
+  }
+  return [52.2,5.3];
+}
+let HOME=readHome();
+addEventListener('hashchange',()=>{const h=readHome();if(h+''===HOME+'')return;HOME=h;if(home&&drawn!==undefined)go('home')});
+const views={home:()=>HOME,sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],moon:moonView};
 function go(name,now){
   const [la,lo]=views[name](subsolar(Date.now())),b=dir(la,lo),toMoon=name==='moon',far=toMoon||mode==='moon';
   const r1=toMoon?FAR:name==='home'?fitDist():4.1,f1=toMoon?fovFor(FAR,moonSpot()[2]):baseFov();
