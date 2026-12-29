@@ -48,6 +48,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 .sl{padding:0 2px;font-size:17px}.layers .sl:first-of-type{margin-top:4px}
 #ctl{left:max(24px,env(safe-area-inset-left,0px));right:auto;top:22px;width:272px;align-items:stretch;gap:18px}
 #ctl div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ctl #tt{grid-column:1/-1}
 #ctl span{display:block;grid-column:1/-1;font-size:15px;line-height:1.2;color:var(--dim)}
 #ctl button,#act button{min-height:48px;font-size:17px}
 #ctl .layers{grid-template-columns:minmax(0,1fr);gap:0}
@@ -57,8 +58,8 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 .layers button[aria-pressed=false]{text-decoration:none}
 .layers button[aria-pressed=false]::after{background:radial-gradient(circle at 12px 12px,#8b98a3 8px,#0000 9px) #ffffff26}
 }
-@media(min-width:900px) and (min-height:700px) and (max-height:940px){
-#info{bottom:14px}#ctl{top:12px;gap:8px}#ctl span{display:none}#ctl button{min-height:44px}#ctl .layers{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.layers .sl{grid-column:1/-1}
+@media(min-width:900px) and (min-height:700px) and (max-height:1000px){
+#info{bottom:14px}#ctl{top:12px;gap:8px}#ctl span{display:none}#ctl button{min-height:44px}#ctl .views{grid-template-columns:repeat(3,minmax(0,1fr))}#ctl .views button{padding:0 2px;font-size:14px}#ctl #tt{grid-column:auto/span 2}#ctl .layers{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.layers .sl{grid-column:1/-1}
 #ctl .layers button{min-height:38px;font-size:15px}.layers button::after{zoom:.82}.sl,.sl input{min-height:36px;height:36px}#clock{font-size:40px;margin-bottom:4px}
 }
 /* Live Moon, drawn by the script over the <i>. Smaller screens get a Moon button instead */
@@ -73,6 +74,18 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 /* ?card: only the globe, the credits and the "clouds are old" warning */
 .card #ctl,.card #probe,.card #act,.card h1,.card #clock,.card dl,.card #info::before{display:none}
 .card #info{left:10px;right:10px;bottom:6px;width:auto;text-align:center}.card #src{font-size:11px;line-height:1.3;margin:0;opacity:.75}
+/* Trip: only the Earth and a caption. The credits show for the first seconds */
+#cap,#hint{opacity:0;transition:opacity 1.2s;margin:0}
+#cap{left:max(40px,env(safe-area-inset-left,0px));bottom:36px;right:90px}
+#cap b{display:block;font-size:30px;line-height:1.15;font-weight:500}#cap span{color:var(--dim);font-size:18px}
+#hint{top:24px;left:0;right:0;text-align:center;color:var(--dim)}
+.trip #ctl,.trip #probe,.trip #act,.trip h1,.trip #clock,.trip dl,.trip #info::before,.trip #moon:not([hidden]){display:none}
+.trip #info{top:52px;bottom:auto;left:24px;right:24px;width:auto;text-align:center;transition:opacity 1.2s;opacity:0}
+.trip.intro #info,.trip.intro #hint,.trip.named #cap{opacity:1}
+.trip:not(.intro) #info a{pointer-events:none}
+.trip canvas{cursor:none}.trip.intro canvas{cursor:default}
+canvas{transition:opacity 1.4s}.dim canvas{opacity:0}
+@media(max-width:640px){#cap{left:20px;bottom:28px}#cap b{font-size:24px}}
 </style></head><body>
 <canvas id="c" tabindex="0" role="img" aria-label="3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom."></canvas>
 <div id="load" data-t="loading">Loading Earth…</div>
@@ -85,18 +98,20 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 <p id="src"><span data-t="credClouds">Clouds (IR 10.8 µm): contains modified</span> <a href="https://view.eumetsat.int">EUMETSAT</a> <span data-t="credData">data</span> <span id="cy">2026</span>. <span data-t="credLand">Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief</span>: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0, <span data-t="credEnd">adapted</span>.</p>
 </div>
 <div class="panel" id="ctl">
-<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button></div>
+<div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button><button id="tt" data-t="trip">Trip</button></div>
 <div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><button id="tp" aria-pressed="true" data-t="path">Sun's path</button><label class="sl"><b data-t="moonlight">Moonlight</b><input id="ml" type="range" min="0" max="100" step="5" value="40"><output for="ml">40</output></label><label class="sl"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="10"><output for="nl">10</output></label></div>
 </div>
 <button id="moon" data-v="moon" hidden><i></i><b id="mphase"></b><span id="minfo"></span></button>
 <div class="panel" id="probe" aria-live="off"></div>
+<div class="panel" id="cap" aria-live="polite"><b></b><span></span></div>
+<p class="panel" id="hint" data-t="tripHint">Tap or press Esc to stop</p>
 
 <script>
 /* ---------- Language ----------
    Order: ?lang=nl or ?lang=en, then the visitor's choice, then the browser's language. */
 const TEXT={
 en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
-  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',path:"Sun's path",nightLand:'Land at night',moonlight:'Moonlight',
+  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',trip:'Trip',tripHint:'Tap or press Esc to stop',lit:['by day','at twilight','at night'],moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',path:"Sun's path",nightLand:'Land at night',moonlight:'Moonlight',
   credClouds:'Clouds (IR 10.8 µm): contains modified',credData:'data',credLand:'Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief',credEnd:'adapted',
   canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
   noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
@@ -107,7 +122,7 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   updating:'Updating…',wait:t=>`Can refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
-  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',path:'Zonnebaan',nightLand:'Land bij nacht',moonlight:'Maanlicht',
+  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',trip:'Trip',tripHint:'Tik of druk op Esc om te stoppen',lit:['overdag','in de schemering','bij nacht'],moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',path:'Zonnebaan',nightLand:'Land bij nacht',moonlight:'Maanlicht',
   credClouds:'Wolken (IR 10,8 µm): bevat bewerkte',credData:'data',credLand:'Land: NASA Blue Marble, december 2004. Maan: NASA LRO. Stadslichten en reliëf',credEnd:'bewerkt',
   canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
   noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
@@ -480,7 +495,7 @@ vertexShader:post.material.vertexShader,fragmentShader:post.material.fragmentSha
 let W=0,H=0,fly=null,drawn=0,home=false;const still=matchMedia('(prefers-reduced-motion:reduce)');
 const WIDE=matchMedia('(min-width:900px) and (min-height:700px)'),shift=()=>WIDE.matches?.1:.07; // keep in step with the CSS
 const FIT=1.02,FAR=50; // globe plus visible haze; camera distance in the Moon view
-let mode='',track=false,spot=null; // track: the Moon view follows the Moon until someone rotates it
+let mode='',track=false,spot=null,trip=null; // track: the Moon view follows the Moon until someone rotates it
 const baseFov=()=>W<H?Math.min(60,2*Math.atan(Math.tan(16*rad)*H/W*.92)/rad):32;
 const half=(d,fov)=>Math.tan(Math.asin(FIT/d))/Math.tan(fov*rad/2),fovFor=(d,h)=>2*Math.atan(Math.tan(Math.asin(FIT/d))/h)/rad; // globe radius on screen, in half screen heights
 const side=()=>(CARD||W<=640?1:1-2*shift())*W/H; // room right of the globe's centre
@@ -488,6 +503,7 @@ const side=()=>(CARD||W<=640?1:1-2*shift())*W/H; // room right of the globe's ce
 const moonSpot=()=>{const a=side(),m=a>1?[1.3,.55]:[.92,.98];return [...m,Math.min(.97*a/(m[0]+.2),a>1?.9:.8)]};
 const limits=()=>Object.assign(ctl,mode==='moon'?{minDistance:15,maxDistance:52}:{minDistance:1.25,maxDistance:12});
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);const p=R.getPixelRatio();rt.setSize(W*p,H*p);path.material.uniforms.pr.value=p;cam.aspect=W/H;
+  if(trip){cam.clearViewOffset();cam.fov=W<H?52:40;cam.updateProjectionMatrix();drawn=0;return}
   cam.fov=mode==='moon'?fovFor(FAR,moonSpot()[2]):baseFov();
   CARD?cam.setViewOffset(W,H,0,H*.02,W,H):W>640?cam.setViewOffset(W,H,-W*shift(),0,W,H):cam.setViewOffset(W,H,0,H*.03,W,H);cam.updateProjectionMatrix();drawn=0;
   if(fly||home||track){const n=fly?fly.name:mode||'home';fly=null;go(n,true)}place()}
@@ -514,6 +530,99 @@ function readHome(){
 }
 let HOME=readHome();
 addEventListener('hashchange',()=>{const h=readHome();if(h+''===HOME+'')return;HOME=h;if(home&&drawn!==undefined)go('home')});
+
+/* ---------- Trip ----------
+   A series of slow flights along great circles, seen from low orbit, with a fade in between.
+   from, to: [lat, lon]; day: only while that place is in sunlight. The rest also works at night. */
+const HOP=[
+  {n:['The Nile and the Mediterranean','De Nijl en de Middellandse Zee'],from:[8,32],to:[40,27]},
+  {n:['The Mediterranean','De Middellandse Zee'],from:[37,-12],to:[35,32]},
+  {n:['Scandinavia','Scandinavië'],from:[52,3],to:[70,30]},
+  {n:['The Red Sea and Arabia','De Rode Zee en Arabië'],from:[6,48],to:[36,34]},
+  {n:['India and Sri Lanka','India en Sri Lanka'],from:[36,72],to:[8,80]},
+  {n:['The South China Sea and Indonesia','De Zuid-Chinese Zee en Indonesië'],from:[24,110],to:[-10,117]},
+  {n:['Japan and Korea','Japan en Korea'],from:[27,122],to:[45,146]},
+  {n:['The US East Coast','De oostkust van de Verenigde Staten'],from:[24,-83],to:[47,-64]},
+  {n:['The West Coast of North America','De westkust van Noord-Amerika'],from:[20,-108],to:[50,-124]},
+  {n:['The Caribbean','De Caraïben'],from:[29,-86],to:[9,-60]},
+  {n:['The coast of Brazil','De kust van Brazilië'],from:[-3,-37],to:[-34,-55]},
+  {n:['The Himalayas','De Himalaya'],from:[20,68],to:[33,102],day:1},
+  {n:['The Sahara','De Sahara'],from:[13,-18],to:[27,24],day:1},
+  {n:['The Andes','De Andes'],from:[-46,-73],to:[-10,-76],day:1},
+  {n:['East Africa','Oost-Afrika'],from:[-28,30],to:[8,39],day:1},
+  {n:['Southern Africa and Madagascar','Zuidelijk Afrika en Madagaskar'],from:[-35,16],to:[-14,52],day:1},
+  {n:['Australia','Australië'],from:[-13,124],to:[-40,149],day:1},
+  {n:['New Zealand','Nieuw-Zeeland'],from:[-54,160],to:[-28,180],day:1},
+  {n:['Greenland and Iceland','Groenland en IJsland'],from:[56,-54],to:[67,-8],day:1},
+  {n:['The Pacific Ocean','De Stille Oceaan'],from:[-14,-170],to:[22,-150],day:1}];
+const ALT=.3,SPEED=.3*rad,FADE=1.5; // height in Earth radii (1900 km), speed along the ground per second, seconds
+const Y=new THREE.Vector3(0,1,0),turned=(v,axis,a)=>v.clone().applyAxisAngle(axis,a);
+function flight(){
+  const s=subsolar(Date.now()),S=dir(s.lat,s.lon),dip=Math.acos(1/(1+ALT)),leg=(n,a,axis,len,o)=>({n,a,axis,len,k:0,t:0,...o});
+  const i=trip.count++;
+  // First over home, heading south-east; then a sunrise, and another one every fifth flight
+  if(i===0){const h=dir(...HOME),east=new THREE.Vector3().crossVectors(Y,h).normalize(),north=new THREE.Vector3().crossVectors(h,east);
+    const way=east.multiplyScalar(.82).addScaledVector(north,-.57).normalize(),axis=new THREE.Vector3().crossVectors(h,way).normalize();return leg(['Home','Thuis'],turned(h,axis,-14*rad),axis,30*rad)}
+  if(i%5===1){let a,axis,best=-1; // of a few ways towards the sun, take the one with the most city lights and land below
+    for(let j=0;j<8;j++){const x=new THREE.Vector3().crossVectors(S,Y).normalize().applyAxisAngle(S,(Math.random()*2-1)*.8),b=turned(S,x,-(Math.PI/2+dip+9*rad));let n=Math.random();
+      for(let k=0;k<=40;k+=2){const v=turned(b,x,k*rad),px=Math.min(CW-1,(Math.atan2(-v.z,v.x)/rad+180)/360*CW|0),py=Math.min(CH-1,(90-Math.asin(v.y)/rad)/180*CH|0);n+=landMask[py*CW+px]>127&&Math.abs(v.y)<.88?1:0}
+      if(n>best){best=n;a=b;axis=x}}
+    return leg(['Sunrise','Zonsopkomst'],a,axis,28*rad)}
+  const mid=f=>dir(...f.from).add(dir(...f.to)).normalize().dot(S),ok=HOP.filter(f=>!f.day||mid(f)>.12);
+  let left=ok.filter(f=>!trip.seen.has(f));if(!left.length){const last=[...trip.seen].pop();trip.seen.clear();left=ok.filter(f=>f!==last)}
+  const f=left[Math.random()*left.length|0];trip.seen.add(f);
+  const a=dir(...f.from),b=dir(...f.to);return leg(f.n,a,new THREE.Vector3().crossVectors(a,b).normalize(),a.angleTo(b));
+}
+const cls=(k,on)=>document.body.classList.toggle(k,on);
+function caption(){
+  if(!trip?.leg)return;const {n}=trip.leg,h=Math.asin(trip.look.dot(sun))/rad;
+  $('cap').firstChild.textContent=n[L===TEXT.nl?1:0];$('cap').lastChild.textContent=n[0]==='Sunrise'?'':L.lit[h>-.83?0:h>-14?1:2];
+}
+function startTrip(){
+  if(trip||!uploads.day)return;
+  if(mode==='moon'){mode='';cls('mm',false)}
+  fly=null;home=track=false;ctl.enabled=false;point=null;
+  trip={count:0,seen:new Set,leg:null,look:new THREE.Vector3(1,0,0),last:performance.now(),wait:FADE,path:path.visible,dpr:R.getPixelRatio(),slow:0,n:0};
+  for(const k of['trip','intro','dim'])cls(k,true);setTimeout(()=>cls('intro',false),9000);
+  try{sessionStorage.setItem('earth-trip','1')}catch{}
+  navigator.wakeLock?.request('screen').then(l=>trip?trip.lock=l:l.release()).catch(()=>{});
+}
+function stopTrip(){
+  if(!trip||trip.stop)return;trip.stop=true;trip.wait=FADE;cls('dim',true);cls('named',false);cls('intro',false);
+  try{sessionStorage.removeItem('earth-trip')}catch{}trip.lock?.release().catch(()=>{});
+}
+function endTrip(){
+  const {path:on,dpr}=trip;trip=null;path.visible=on;if(R.getPixelRatio()!==dpr)R.setPixelRatio(dpr);
+  cls('trip',false);cls('dim',false);ctl.enabled=true;go('home',true);size();tick();
+}
+function skip(){if(trip?.leg&&!trip.stop&&!(trip.wait>0)){trip.wait=FADE;cls('dim',true);cls('named',false)}}
+function travel(t){ // once per frame
+  const real=(t-trip.last)/1000,dt=Math.min(real,.1);trip.last=t; // a hidden tab pauses the flight
+  if(trip.wait>0&&(trip.wait-=dt)<=0){
+    if(trip.stop){endTrip();return}
+    if(!trip.leg){path.visible=false;size()}
+    trip.leg=flight();trip.fresh=true;cls('dim',false);
+  }
+  const g=trip.leg;if(!g)return;
+  g.t+=dt;g.k+=dt*SPEED;
+  if(g.len-g.k<FADE*SPEED)skip();
+  const up=turned(g.a,g.axis,g.k),ahead=new THREE.Vector3().crossVectors(g.axis,up);
+  // Look down far enough to keep the horizon in the upper part of the picture, and drift slowly to the side
+  const f=cam.fov*rad/2,down=Math.acos(1/(1+ALT))+f*.62,yaw=.2*Math.sin(g.t*.045+(trip.count%2?0:Math.PI)),to=ahead.clone().applyAxisAngle(up,yaw).multiplyScalar(Math.cos(down)).addScaledVector(up,-Math.sin(down));
+  cam.position.copy(up).multiplyScalar(1+ALT);
+  cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(cam.position,cam.position.clone().add(to),turned(up,ahead,yaw*.25)));cam.updateMatrixWorld();
+  const b=cam.position.dot(to),q=b*b-cam.position.lengthSq()+1;if(q>0)trip.look.copy(cam.position).addScaledVector(to,-b-Math.sqrt(q)).normalize();
+  if(trip.fresh){trip.fresh=false;caption()}
+  cls('named',g.t>1.5&&g.t<14&&!(trip.wait>0));
+  // Too slow for a smooth flight: lower the resolution, one step at a time. If that doesn't help, the browser itself
+  // limits the frame rate (low power mode), so go back and leave it
+  if(g.t>2&&real<.5){trip.slow+=real;if(++trip.n===90){const p=R.getPixelRatio(),ms=trip.slow/90,set=v=>{R.setPixelRatio(v);size()};trip.slow=trip.n=0;
+    if(trip.fixed);else if(trip.was&&ms>trip.was*.93){trip.fixed=true;set(Math.min(trip.dpr,p+.25))}else if(ms>.026&&p>1){trip.was=ms;set(Math.max(1,p-.25))}}}
+  drawn=0;
+}
+$('tt').onclick=startTrip;
+addEventListener('pointerdown',e=>{if(trip&&!e.target.closest?.('a'))stopTrip()});
+addEventListener('keydown',e=>{if(!trip)return;if(e.key==='ArrowRight')skip();else if(['Escape','Enter',' '].includes(e.key))stopTrip();else return;e.preventDefault()});
 const views={home:()=>HOME,sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],moon:moonView};
 function go(name,now){
   const [la,lo]=views[name](subsolar(Date.now())),b=dir(la,lo),toMoon=name==='moon',far=toMoon||mode==='moon';
@@ -538,7 +647,7 @@ let v;try{v=localStorage.getItem('earth-path')}catch{}set(v!=='0');
 b.onclick=()=>{set(!path.visible);try{localStorage.setItem('earth-path',path.visible?'1':'0')}catch{}}}
 ctl.addEventListener('start',()=>{if(fly){if(fly.far)return;fly=null;limits()}home=track=false});ctl.addEventListener('change',()=>drawn=0);
 el.addEventListener('keydown',e=>{const s=new THREE.Spherical().setFromVector3(cam.position),k={ArrowLeft:[-.08,0],ArrowRight:[.08,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];
-  if(k){s.theta+=k[0];s.phi+=k[1]}else if(e.key==='+'||e.key==='=')s.radius*=.92;else if(e.key==='-')s.radius/=.92;else return;
+  if(trip)return;if(k){s.theta+=k[0];s.phi+=k[1]}else if(e.key==='+'||e.key==='=')s.radius*=.92;else if(e.key==='-')s.radius/=.92;else return;
   e.preventDefault();if(fly?.far)return;fly=null;home=track=false;limits();s.radius=Math.min(ctl.maxDistance,Math.max(ctl.minDistance,s.radius));s.makeSafe();cam.position.setFromSpherical(s);ctl.update();drawn=0});
 
 /* ---------- Readouts ---------- */
@@ -546,6 +655,7 @@ const num=(v,d=1)=>v.toFixed(d).replace('-','−').replace('.',L.dot),deg=(v,p,n
 let scanAt=0,live=false,point=null;
 const ray=new THREE.Raycaster,ball=new THREE.Sphere(new THREE.Vector3,1);
 function probe(){
+  if(trip)return;
   if(!point){$('probe').textContent='';return}
   ray.setFromCamera(new THREE.Vector2(point[0]/W*2-1,1-point[1]/H*2),cam);
   const q=ray.ray.intersectSphere(ball,new THREE.Vector3);if(!q){$('probe').textContent='';return}
@@ -573,7 +683,7 @@ function tick(){
     $('scan').textContent=local(t,{day:'numeric',month:'short'})+', '+hm(t)+` (${L.ago(age(now-scanAt))})`;
     $('feed').textContent=live?L.live:L.bundled;
     $('note').textContent=now-scanAt>9*36e5?L.old(age(now-scanAt)):''}
-  probe();button();
+  probe();button();caption();
 }
 function setClouds(a,t,isLive){baseTex.image.data.set(a.base);baseTex.needsUpdate=true;cloudAlpha=a.out;scanAt=t;live=isLive;drawn=0;tick()}
 
@@ -656,16 +766,17 @@ el.addEventListener('webglcontextlost',e=>{e.preventDefault();if(lite)return;try
 let lastSun=0;
 function frame(){
   requestAnimationFrame(frame);const t=performance.now();
+  if(trip)travel(t);
   if(fly){const k=Math.min(1,(t-fly.t)/fly.T),e=k*k*(3-2*k);
     const q=new THREE.Quaternion().setFromUnitVectors(fly.a,fly.b),v=fly.a.clone().applyQuaternion(new THREE.Quaternion().slerp(q,e));
     const d=fly.far?fly.r0*(fly.r1/fly.r0)**e:fly.r0+(fly.r1-fly.r0)*e;cam.position.copy(v.multiplyScalar(d));
     if(fly.far){cam.fov=k===1?fly.f1:fovFor(d,fly.h0+(fly.h1-fly.h0)*e);cam.updateProjectionMatrix()}
     drawn=0;if(k===1){fly=null;limits()}}
-  ctl.rotateSpeed=mode==='moon'?.3:Math.min(1,(cam.position.length()-1)*.32);ctl.update();
+  ctl.rotateSpeed=mode==='moon'?.3:Math.min(1,(cam.position.length()-1)*.32);if(!trip)ctl.update();
   if(drawn&&t-lastSun<1000)return; // redraw on interaction, else once a second
   drawn=1;lastSun=t;disc.position.copy(sun).multiplyScalar(110).add(cam.position);stars.position.copy(cam.position);disc.quaternion.copy(cam.quaternion);
   R.setRenderTarget(rt);R.render(scene,cam);
-  const m=spot&&lune&&uploads.moon;if(m){R.setClearAlpha(0);R.setRenderTarget(rt2);R.render(inset,mcam);R.setClearAlpha(1)}
+  const m=!trip&&spot&&lune&&uploads.moon;if(m){R.setClearAlpha(0);R.setRenderTarget(rt2);R.render(inset,mcam);R.setClearAlpha(1)}
   R.setRenderTarget(null);R.render(pscene,pcam);
   if(m){R.autoClear=false;R.setViewport(...spot,spot[2]);R.render(pscene2,pcam);R.setViewport(0,0,W,H);R.autoClear=true}
 }
@@ -677,7 +788,9 @@ try{
   x.drawImage(await bitmap(blobs.surf),0,0,CW,CH);
   const m=x.getImageData(0,0,CW,CH).data;landMask=new Uint8Array(CW*CH);for(let i=0;i<landMask.length;i++)landMask[i]=m[i*4+1];
   setClouds(analyse(await bitmap(blobs.cloud)),Date.parse(META.time),false);
-  go('home',true);$('load').remove();detail();setInterval(tick,1000);frame();
+  go('home',true);$('load').remove();
+  {let on=new URLSearchParams(location.search).has('trip');try{on=on||sessionStorage.getItem('earth-trip')==='1'}catch{}if(on)startTrip()} // also carries on after a reload
+  detail();setInterval(tick,1000);frame();
   file('moon1').then(b=>build('moon',TIER.moon[0],()=>b)).then(b=>{show('moon',b);moon.visible=true;$('moon').hidden=false;place()}).catch(()=>{});
   (async()=>{await sharpen('day').catch(()=>{});await sharpen('surf').catch(()=>{});await sharpen('night').catch(()=>{})})();
   (async()=>{await refresh();if(!live)await locked(()=>sharpenClouds().catch(()=>{}));schedule()})();
@@ -699,5 +812,5 @@ async function checkVersion(){
   }catch{}
 }
 if(BUILD!=='dev'){setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()})}
-window.__earth={checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard,moon,moonAt,setMoon};
+window.__earth={trip:()=>trip,startTrip,stopTrip,skip,HOP,checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard,moon,moonAt,setMoon};
 </script></body></html>
