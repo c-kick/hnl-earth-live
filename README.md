@@ -54,7 +54,7 @@ This works in anything that can show a web page: a website, a dashboard, a kiosk
 Combine them with the `?` options first: `?globe&lang=en&night=20#lat=48.9&lon=2.4`.
 
 - The location goes after the `#` because browsers don't send that part to the server. `?lat=48.9&lon=2.4` works too, but is sent.
-- Without these options the page remembers the visitor's own language, sliders and sun's path switch, per device. An option in the URL always wins at loading.
+- Without these options the page remembers the visitor's own language, sliders, sun's path switch and whether Layers is folded open, per device. An option in the URL always wins at loading.
 - Changing only the part after the `#` moves the globe without reloading the page.
 
 ## Home Assistant card

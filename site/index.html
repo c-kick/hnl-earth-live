@@ -32,9 +32,12 @@ button[aria-pressed=false]{color:#8b98a3;text-decoration:line-through}
 #probe b{font-weight:500;display:block;font-size:18px}
 #act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}#act button{flex:none}#msg{font-size:14px;line-height:1.25;flex-basis:100%}#msg:empty{display:none}#info:has(#msg:not(:empty)) #note{display:none}
 #ctl span{display:none}
+#ctl .layers[hidden]{display:none}
+#gl::after{content:'';display:inline-block;width:7px;height:7px;margin:0 2px 3px 10px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s}
+#gl[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}
 button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
-@media(max-width:640px){#probe{bottom:auto;top:312px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
+@media(max-width:640px){#probe{bottom:auto;top:312px;right:16px;font-size:14px}body:has(#lay:not([hidden])) #probe{display:none}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
 /* Large screens: one sidebar on the left, the globe moves right (see WIDE in the script) */
 .sl{display:flex;align-items:center;gap:10px;pointer-events:auto;min-height:44px;font-size:15px}
 .sl b{font-weight:500;white-space:nowrap;width:7em}
@@ -52,14 +55,14 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 #ctl span{display:block;grid-column:1/-1;font-size:15px;line-height:1.2;color:var(--dim)}
 #ctl button,#act button{min-height:48px;font-size:17px}
 #ctl .layers{grid-template-columns:minmax(0,1fr);gap:0}
-.layers span{margin-bottom:4px}
+#ctl #gl{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:-10px 0 -14px;padding:0 8px 0 2px;background:none;border:0;font-size:15px;font-weight:400;color:var(--dim);text-shadow:inherit}#ctl #gl:hover{color:var(--ink)}
 .layers button{display:flex;align-items:center;justify-content:space-between;padding:0 2px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;text-shadow:inherit}
 .layers button::after{content:'';width:42px;height:24px;border-radius:12px;background:radial-gradient(circle at 30px 12px,#0b1218 8px,#0000 9px) var(--sun)}
 .layers button[aria-pressed=false]{text-decoration:none}
 .layers button[aria-pressed=false]::after{background:radial-gradient(circle at 12px 12px,#8b98a3 8px,#0000 9px) #ffffff26}
 }
 @media(min-width:900px) and (min-height:700px) and (max-height:1000px){
-#info{bottom:14px}#ctl{top:12px;gap:8px}#ctl span{display:none}#ctl button{min-height:44px}#ctl .views{grid-template-columns:repeat(3,minmax(0,1fr))}#ctl .views button{padding:0 2px;font-size:14px}#ctl #tt{grid-column:auto/span 2}#ctl .layers{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.layers .sl{grid-column:1/-1}
+#info{bottom:14px}#ctl{top:12px;gap:8px}#ctl span{display:none}#ctl button{min-height:44px}#ctl .views{grid-template-columns:repeat(3,minmax(0,1fr))}#ctl .views button{padding:0 2px;font-size:14px}#ctl #tt{grid-column:auto/span 2}#ctl #gl{min-height:36px;margin:-4px 0 -8px}#ctl .layers{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.layers .sl{grid-column:1/-1}
 #ctl .layers button{min-height:38px;font-size:15px}.layers button::after{zoom:.82}.sl,.sl input{min-height:36px;height:36px}#clock{font-size:40px;margin-bottom:4px}
 }
 /* Live Moon, drawn by the script over the <i>. Smaller screens get a Moon button instead */
@@ -106,7 +109,8 @@ canvas{transition:opacity 1.4s}.dim canvas{opacity:0}.quick canvas{transition-du
 </div>
 <div class="panel" id="ctl">
 <div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button><button id="tt" data-t="trip">Trip</button></div>
-<div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><button id="tp" aria-pressed="true" data-t="path">Sun's path</button><label class="sl"><b data-t="moonlight">Moonlight</b><input id="ml" type="range" min="0" max="100" step="5" value="40"><output for="ml">40</output></label><label class="sl"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="10"><output for="nl">10</output></label></div>
+<button id="gl" aria-expanded="false" aria-controls="lay" data-t="layers">Layers</button>
+<div class="layers" id="lay" role="group" aria-labelledby="gl" hidden><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><button id="tp" aria-pressed="true" data-t="path">Sun's path</button><label class="sl"><b data-t="moonlight">Moonlight</b><input id="ml" type="range" min="0" max="100" step="5" value="40"><output for="ml">40</output></label><label class="sl"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="10"><output for="nl">10</output></label></div>
 </div>
 <button id="moon" data-v="moon" hidden><i></i><b id="mphase"></b><span id="minfo"></span></button>
 <div class="panel" id="probe" aria-live="off"></div>
@@ -662,6 +666,8 @@ for(const [id,u,key,def] of [['ml','km','moonlight',40],['nl','kn','night',10]])
   let v=new URLSearchParams(location.search).get(key);try{v=v||localStorage.getItem('earth-'+key)}catch{}
   set(v!==null&&v!==''&&isFinite(v)?v:def);
   n.oninput=()=>{set(n.value);try{localStorage.setItem('earth-'+key,n.value)}catch{}}}
+{const b=$('gl'),set=on=>{$('lay').hidden=!on;b.setAttribute('aria-expanded',on)};let v;try{v=localStorage.getItem('earth-layers')}catch{}set(v==='1');
+b.onclick=()=>{const on=$('lay').hidden;set(on);try{localStorage.setItem('earth-layers',on?'1':'0')}catch{}}}
 {const b=$('tp'),set=on=>{path.visible=on;b.setAttribute('aria-pressed',on);drawn=0};
 let v;try{v=localStorage.getItem('earth-path')}catch{}set(v!=='0');
 b.onclick=()=>{set(!path.visible);try{localStorage.setItem('earth-path',path.visible?'1':'0')}catch{}}}
