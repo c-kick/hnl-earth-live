@@ -34,17 +34,18 @@ button[aria-pressed=false]{color:#8b98a3;text-decoration:line-through}
 #ctl span{display:none}
 button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
-@media(max-width:640px){#probe{bottom:auto;top:216px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
+@media(max-width:640px){#probe{bottom:auto;top:262px;right:16px;font-size:14px}#clock{font-size:36px}#ctl{left:16px}button{padding:0 11px}}
 /* Large screens: one sidebar on the left, the globe moves right (see WIDE in the script) */
-#nb{display:flex;align-items:center;gap:12px;pointer-events:auto;min-height:44px;font-size:15px}
-#nb b{font-weight:500;white-space:nowrap}
-#nl{flex:1;width:130px;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:none}
-#nl::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sun) var(--v,40%),#ffffff40 0)}
-#nl::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sun) var(--v,40%),#ffffff40 0)}
-#nl::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--sun);border:0}
-#nl::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--sun);border:0}
+.sl{display:flex;align-items:center;gap:10px;pointer-events:auto;min-height:44px;font-size:15px}
+.sl b{font-weight:500;white-space:nowrap;width:7em}
+.sl output{width:1.8em;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.sl input{flex:1;width:130px;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:none}
+.sl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sun) var(--v,40%),#ffffff40 0)}
+.sl input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sun) var(--v,40%),#ffffff40 0)}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--sun);border:0}
+.sl input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--sun);border:0}
 @media(min-width:900px) and (min-height:700px){
-#nb{padding:0 2px;font-size:17px}
+.sl{padding:0 2px;font-size:17px}.layers .sl:first-of-type{margin-top:4px}
 #ctl{left:max(24px,env(safe-area-inset-left,0px));right:auto;top:22px;width:272px;align-items:stretch;gap:18px}
 #ctl div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #ctl span{display:block;grid-column:1/-1;font-size:15px;line-height:1.2;color:var(--dim)}
@@ -57,7 +58,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 .layers button[aria-pressed=false]::after{background:radial-gradient(circle at 12px 12px,#8b98a3 8px,#0000 9px) #ffffff26}
 }
 @media(min-width:900px) and (min-height:700px) and (max-height:880px){
-#ctl{top:16px;gap:8px}#ctl span{display:none}#ctl button{min-height:44px}#ctl .layers button{min-height:40px}#clock{font-size:40px;margin-bottom:4px}
+#info{bottom:14px}#ctl{top:12px;gap:8px}#ctl span{display:none}#ctl button{min-height:44px}#ctl .layers button{min-height:38px}.sl,.sl input{min-height:36px;height:36px}#clock{font-size:40px;margin-bottom:4px}
 }
 /* Live Moon, drawn by the script over the <i>. Smaller screens get a Moon button instead */
 #moon{display:none}
@@ -84,7 +85,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 </div>
 <div class="panel" id="ctl">
 <div class="views" role="group" aria-labelledby="gv"><span id="gv" data-t="views">View</span><button data-v="sun" data-t="day">Day side</button><button data-v="term" data-t="term">Terminator</button><button data-v="night" data-t="night">Night side</button><button data-v="home" data-t="home">Home</button><button data-v="moon" data-t="moon" class="mv">Moon</button></div>
-<div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><label id="nb"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="40"></label></div>
+<div class="layers" role="group" aria-labelledby="gl"><span id="gl" data-t="layers">Layers</span><button id="tc" aria-pressed="true" data-t="clouds">Clouds</button><button id="ta" aria-pressed="true" data-t="air">Atmosphere</button><button id="tl" aria-pressed="true" data-t="lights">City lights</button><label class="sl"><b data-t="moonlight">Moonlight</b><input id="ml" type="range" min="0" max="100" step="5" value="40"><output for="ml">40</output></label><label class="sl"><b data-t="nightLand">Land at night</b><input id="nl" type="range" min="0" max="100" step="5" value="40"><output for="nl">40</output></label></div>
 </div>
 <button id="moon" data-v="moon" hidden><i></i><b id="mphase"></b><span id="minfo"></span></button>
 <div class="panel" id="probe" aria-live="off"></div>
@@ -94,7 +95,7 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
    Order: ?lang=nl or ?lang=en, then the visitor's choice, then the browser's language. */
 const TEXT={
 en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
-  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',nightLand:'Land at night',
+  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',nightLand:'Land at night',moonlight:'Moonlight',
   credClouds:'Clouds: IR 10.8 µm geostationary mosaic',credLand:'Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief',credEnd:'adapted',
   canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
   noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
@@ -105,7 +106,7 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   updating:'Updating…',wait:t=>`Can refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
-  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',nightLand:'Land bij nacht',
+  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',nightLand:'Land bij nacht',moonlight:'Maanlicht',
   credClouds:'Wolken: geostationair IR-mozaïek (10,8 µm)',credLand:'Land: NASA Blue Marble, december 2004. Maan: NASA LRO. Stadslichten en reliëf',credEnd:'bewerkt',
   canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
   noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
@@ -282,7 +283,7 @@ function show(kind,b){const old=U[kind].value;U[kind].value=new THREE.ExternalTe
   uploads[kind]=b.w;if(kind==='cloud')U.cpx.value.set(1/b.w,1/b.h);R.resetState();drawn=0}
 const baseTex=new THREE.DataTexture(new Uint8Array(CW*CH*4),CW,CH);
 Object.assign(baseTex,{wrapS:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearFilter});
-const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},moon:{value:null},toMoon:{value:new THREE.Vector3(1,0,0)},shine:{value:0},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1},kn:{value:.4}};
+const U={sun:{value:sun},day:{value:null},night:{value:null},surf:{value:null},cloud:{value:null},moon:{value:null},toMoon:{value:new THREE.Vector3(1,0,0)},shine:{value:0},base:{value:baseTex},cpx:{value:new THREE.Vector2(1/1024,1/512)},kc:{value:1},ka:{value:1},kl:{value:1},kn:{value:.4},km:{value:.4}};
 
 const common=`
 #define PI 3.14159265
@@ -296,7 +297,7 @@ vec3 sunlight(float mu){float m=airmass(mu);return exp(-(BR*HR*1.0+BM*HM+BO*.003
 const earth=new THREE.Mesh(new THREE.SphereGeometry(1,256,128),new THREE.ShaderMaterial({uniforms:U,
 vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:common+`
-varying vec3 p;uniform vec3 sun;uniform sampler2D day,night,surf,cloud,base;uniform float kc,ka,kl,kn;uniform vec2 cpx;
+varying vec3 p;uniform vec3 sun;uniform sampler2D day,night,surf,cloud,base;uniform float kc,ka,kl,kn,km,shine;uniform vec3 toMoon;uniform vec2 cpx;
 vec2 uvOf(vec3 d){return vec2(atan(-d.z,d.x)/(2.*PI)+.5,.5-asin(clamp(d.y,-1.,1.))/PI);}
 const float TOP=.0075; // height of the cloud tops for shadows: about 48 km. Exaggerated 4 to 5 times, or shadows would be a pixel or two wide
 const float GLOW=.0065; // blur radius in Earth radii, about 40 km
@@ -355,6 +356,16 @@ void main(){
   col+=vec3(1.,.62,.28)*pow(g,1.15)*2.6*dark*kl*(1.-.8*smoothstep(0.,.7,c)); // direct view of the lamps, lost first
   col+=(alb+.004)*vec3(.55,.75,1.)*.010*dark; // faint night ambience, so land stays legible
   cc+=vec3(.55,.72,1.)*(.0042+.028*kn)*dark;
+  // Moonlight: true direction and phase, far brighter than in reality. None where the Moon is below the horizon
+  float mm=dot(N,toMoon),mk=km*(1.-shine)*dark*smoothstep(-.02,.1,mm);
+  if(mk>.001){
+    vec3 ML=vec3(.60,.78,1.)*.34*mk,Tm=normalize(toMoon-N*mm+1e-5);
+    float far=min(sqrt(max(1.-mm*mm,0.))/max(mm,.12),4.5)*TOP*.6,ms=opac(textureGrad(cloud,uvOf(normalize(N+Tm*far)),dx*1.5,dy*1.5).r,b)*kc;
+    vec3 Hm=normalize(toMoon+V);float hn=max(dot(N,Hm),0.),nm=max(mm,0.);
+    float Dm=a2/(PI*pow(hn*hn*(a2-1.)+1.,2.)),Fm=.02+.98*pow(1.-max(dot(Hm,V),0.),5.),Gm=nm*nv/((nm+sqrt(a2+(1.-a2)*nm*nm))*(nv+sqrt(a2+(1.-a2)*nv*nv))+1e-4)*4.;
+    col+=ML*(1.-.75*ms)*(alb*max(dot(Ns,toMoon),0.)+vec3(.028,.05,.085)*nm+water*Dm*Fm*Gm/(4.*nv)*PI*.42);
+    cc+=ML*1.05*(max(dot(Nc,toMoon),0.)*.8+nm*.2);
+  }
   // "Land at night" slider: not physical, a slate blue lift of the land so that coastlines stand out
   float relief=.55+1.1*sqrt(dot(alb,vec3(.3,.5,.2)));
   col+=vec3(.024,.062,.105)*kn*relief*mix(1.,.05,water)*dark;
@@ -478,11 +489,12 @@ function go(name,now){
 }
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 for(const [id,k] of [['tc','kc'],['ta','ka'],['tl','kl']])$(id).onclick=e=>{const on=U[k].value?0:1;U[k].value=on;e.currentTarget.setAttribute('aria-pressed',!!on);air.visible=!!U.ka.value;drawn=0};
-// ?night=0 to 100 in the URL, then the visitor's choice, then 40
-{const n=$('nl'),set=v=>{n.value=v;U.kn.value=n.value/100;n.style.setProperty('--v',n.value+'%');drawn=0};
-let v=new URLSearchParams(location.search).get('night');try{v=v||localStorage.getItem('earth-night')}catch{}
-set(v!==null&&v!==''&&isFinite(v)?v:40);
-n.oninput=()=>{set(n.value);try{localStorage.setItem('earth-night',n.value)}catch{}}}
+// The two night sliders: ?moonlight= and ?night= (0 to 100) in the URL, then the visitor's choice, then the default
+for(const [id,u,key,def] of [['ml','km','moonlight',40],['nl','kn','night',40]]){
+  const n=$(id),set=v=>{n.value=v;U[u].value=n.value/100;n.style.setProperty('--v',n.value+'%');n.nextElementSibling.textContent=n.value;drawn=0};
+  let v=new URLSearchParams(location.search).get(key);try{v=v||localStorage.getItem('earth-'+key)}catch{}
+  set(v!==null&&v!==''&&isFinite(v)?v:def);
+  n.oninput=()=>{set(n.value);try{localStorage.setItem('earth-'+key,n.value)}catch{}}}
 ctl.addEventListener('start',()=>{if(fly){if(fly.far)return;fly=null;limits()}home=track=false});ctl.addEventListener('change',()=>drawn=0);
 el.addEventListener('keydown',e=>{const s=new THREE.Spherical().setFromVector3(cam.position),k={ArrowLeft:[-.08,0],ArrowRight:[.08,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];
   if(k){s.theta+=k[0];s.phi+=k[1]}else if(e.key==='+'||e.key==='=')s.radius*=.92;else if(e.key==='-')s.radius/=.92;else return;

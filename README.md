@@ -7,6 +7,7 @@ A three.js globe showing the Earth as it is lit at this moment, with live cloud 
 - **Moon:** real position, phase and distance, computed in the browser (within about 0.3°). On large screens it is shown at the top right as seen from Earth, north up. Tapping it opens a view of Earth and Moon together, with true sizes and distance.
 - **Atmosphere:** single scattering (Rayleigh, Mie, ozone) with the real optical depth, drawn 2.6 times thicker than it really is, so that it can be seen.
 - **Cloud shadows:** cast away from the sun onto land, sea, haze and lower cloud. The cloud height is exaggerated 4 to 5 times, as true shadows would be a pixel or two wide.
+- **Moonlight:** lights the night side from the Moon's true direction, scaled by its phase, so there is none where the Moon is down or near new moon. Much brighter than in reality. Slider, remembered per device; `?moonlight=0` to `?moonlight=100` in the URL always wins.
 - **Land at night:** a slider that lifts the dark side so that coastlines stand out. Not physical; 0 is the realistic look. Remembered per device; `?night=0` to `?night=100` in the URL always wins.
 - **City lights:** sharp under clear sky, a dimmer blurred glow under cloud. The lights are a static map; only the cloud over them is live.
 - **Loading:** a small texture set first, then sharper ones in the background.
