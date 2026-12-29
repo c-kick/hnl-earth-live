@@ -23,10 +23,11 @@ class HnlEarthCard extends HTMLElement {
           { name: 'moonlight', selector: { number: { min: 0, max: 100, step: 5, mode: 'box' } } },
           { name: 'night', selector: { number: { min: 0, max: 100, step: 5, mode: 'box' } } },
         ] },
+        { name: 'idle', selector: { number: { min: 0, max: 3600, step: 1, mode: 'box', unit_of_measurement: 's' } } },
         { name: 'language', selector: { select: { mode: 'dropdown', options: [{ value: 'nl', label: 'Nederlands' }, { value: 'en', label: 'English' }] } } },
       ],
-      computeLabel: s => ({ entity: 'Centre on entity', latitude: 'Latitude', longitude: 'Longitude', view: 'Layout', moonlight: 'Moonlight', night: 'Land at night', language: 'Language' })[s.name],
-      computeHelper: s => ({ entity: 'Leave empty to use the home location of Home Assistant', latitude: 'Overrides the entity, together with longitude' })[s.name],
+      computeLabel: s => ({ entity: 'Centre on entity', latitude: 'Latitude', longitude: 'Longitude', view: 'Layout', moonlight: 'Moonlight', night: 'Land at night', idle: 'Start Trip after', language: 'Language' })[s.name],
+      computeHelper: s => ({ entity: 'Leave empty to use the home location of Home Assistant', latitude: 'Overrides the entity, together with longitude', idle: 'Seconds without touch; 0 is never. Empty: 30 with controls, never for globe only' })[s.name],
     };
   }
 
@@ -67,7 +68,7 @@ class HnlEarthCard extends HTMLElement {
     if (!width) { requestAnimationFrame(() => this._update()); return; } // not laid out yet
     const c = this._config, q = new URLSearchParams();
     if (c.view === 'globe' || (c.view !== 'full' && width < FULL_FROM)) q.set('globe', '');
-    for (const k of ['moonlight', 'night']) if (num(c[k]) !== null) q.set(k, c[k]);
+    for (const k of ['moonlight', 'night', 'idle']) if (num(c[k]) !== null) q.set(k, c[k]);
     if (c.language) q.set('lang', c.language);
     // The location goes after the #: browsers don't send that to the server. One decimal is about 10 km,
     // so a moving person or tracker doesn't make the globe twitch. Changing only this part doesn't reload.

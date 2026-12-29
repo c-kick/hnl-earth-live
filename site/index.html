@@ -76,16 +76,23 @@ button:disabled{color:#8b98a3;cursor:default;border-color:var(--line)}
 .card #info{left:10px;right:10px;bottom:6px;width:auto;text-align:center}.card #src{font-size:11px;line-height:1.3;margin:0;opacity:.75}
 /* Trip: only the Earth and a caption. The credits show for the first seconds */
 #cap,#hint{opacity:0;transition:opacity 1.2s;margin:0}
-#cap{left:max(40px,env(safe-area-inset-left,0px));bottom:36px;right:90px}
-#cap b{display:block;font-size:30px;line-height:1.15;font-weight:500}#cap span{color:var(--dim);font-size:18px}
+/* Fixed width, so that the arrows stay put while skipping. The margins keep clear of the Home Assistant button */
+#cap{visibility:hidden;pointer-events:none;left:0;right:0;margin:0 auto;bottom:20px;width:min(500px,calc(100% - 128px));display:flex;align-items:center}
+#cap p{flex:1;margin:0;text-align:center;min-height:52px;align-content:center}
+#cap b{display:block;font-size:24px;line-height:1.15;font-weight:500}#cap span{color:var(--dim);font-size:16px}
+#cap button{flex:none;width:52px;height:52px;padding:0;background:none;border:0;display:grid;place-items:center}
+#cap svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #000)}
+#cap button:disabled{opacity:.3}
+.trip #cap{visibility:visible;pointer-events:auto;opacity:.45}
 #hint{top:24px;left:0;right:0;text-align:center;color:var(--dim)}
 .trip #ctl,.trip #probe,.trip #act,.trip h1,.trip #clock,.trip dl,.trip #info::before,.trip #moon:not([hidden]){display:none}
 .trip #info{top:52px;bottom:auto;left:24px;right:24px;width:auto;text-align:center;transition:opacity 1.2s;opacity:0}
-.trip.intro #info,.trip.intro #hint,.trip.named #cap{opacity:1}
+.trip.intro #info,.trip.intro #hint,.trip.named #cap,.trip.awake #cap{opacity:1}
+.trip #cap:has(:focus-visible){opacity:1}
 .trip:not(.intro) #info a{pointer-events:none}
-.trip canvas{cursor:none}.trip.intro canvas{cursor:default}
-canvas{transition:opacity 1.4s}.dim canvas{opacity:0}
-@media(max-width:640px){#cap{left:20px;bottom:28px}#cap b{font-size:24px}}
+.trip canvas{cursor:none}.trip.intro canvas,.trip.awake canvas{cursor:default}
+canvas{transition:opacity 1.4s}.dim canvas{opacity:0}.quick canvas{transition-duration:.6s}
+@media(max-width:640px){#cap b{font-size:19px}#cap button{width:44px}}
 </style></head><body>
 <canvas id="c" tabindex="0" role="img" aria-label="3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom."></canvas>
 <div id="load" data-t="loading">Loading Earth…</div>
@@ -103,7 +110,7 @@ canvas{transition:opacity 1.4s}.dim canvas{opacity:0}
 </div>
 <button id="moon" data-v="moon" hidden><i></i><b id="mphase"></b><span id="minfo"></span></button>
 <div class="panel" id="probe" aria-live="off"></div>
-<div class="panel" id="cap" aria-live="polite"><b></b><span></span></div>
+<div class="panel" id="cap"><button id="tb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><p aria-live="polite"><b></b><span></span></p><button id="tn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button></div>
 <p class="panel" id="hint" data-t="tripHint">Tap or press Esc to stop</p>
 
 <script>
@@ -111,7 +118,7 @@ canvas{transition:opacity 1.4s}.dim canvas{opacity:0}
    Order: ?lang=nl or ?lang=en, then the visitor's choice, then the browser's language. */
 const TEXT={
 en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth right now',sunAt:'Sun overhead at',scan:'Cloud scan',feed:'Cloud feed',detail:'Detail',
-  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',trip:'Trip',tripHint:'Tap or press Esc to stop',lit:['by day','at twilight','at night'],moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',path:"Sun's path",nightLand:'Land at night',moonlight:'Moonlight',
+  views:'View',layers:'Layers',day:'Day side',term:'Terminator',night:'Night side',home:'Home',trip:'Trip',tripHint:'Tap or press Esc to stop',back:'Previous flight',next:'Next flight',lit:['by day','at twilight','at night'],moon:'Moon',moonGo:'Show Earth and Moon together',phase:['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'],thou:',',clouds:'Clouds',air:'Atmosphere',lights:'City lights',path:"Sun's path",nightLand:'Land at night',moonlight:'Moonlight',
   credClouds:'Clouds (IR 10.8 µm): contains modified',credData:'data',credLand:'Land: NASA Blue Marble, December 2004. Moon: NASA LRO. City lights and relief',credEnd:'adapted',
   canvas:'3D globe showing current sunlight and clouds. Arrow keys rotate, plus and minus zoom.',
   noStart:'The globe could not start. Reload to try again.',noGl:'This browser has no WebGL2, which the globe needs.',noLoad:e=>`The globe could not load (${e}). Reload to try again.`,
@@ -122,7 +129,7 @@ en:{other:'Nederlands',otherCode:'nl',loading:'Loading Earth…',title:'Earth ri
   updating:'Updating…',wait:t=>`Can refresh in ${t}`,refresh:'Refresh clouds',newest:t=>`Already the newest scan. The next is for ${t}.`,checking:'Checking EUMETSAT…',
   loadingScan:t=>`Loading the ${t} scan…`,shown:t=>`Now showing the ${t} scan.`,none:t=>`No newer scan yet. EUMETSAT's latest is ${t}.`,failed:"EUMETSAT didn't answer properly. Keeping the current clouds."},
 nl:{other:'English',otherCode:'en',loading:'Aarde laden…',title:'De aarde op dit moment',sunAt:'Zon loodrecht boven',scan:'Wolkenscan',feed:'Wolkenbron',detail:'Detail',
-  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',trip:'Trip',tripHint:'Tik of druk op Esc om te stoppen',lit:['overdag','in de schemering','bij nacht'],moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',path:'Zonnebaan',nightLand:'Land bij nacht',moonlight:'Maanlicht',
+  views:'Weergave',layers:'Lagen',day:'Dagzijde',term:'Schemerlijn',night:'Nachtzijde',home:'Thuis',trip:'Trip',tripHint:'Tik of druk op Esc om te stoppen',back:'Vorige vlucht',next:'Volgende vlucht',lit:['overdag','in de schemering','bij nacht'],moon:'Maan',moonGo:'Aarde en maan samen tonen',phase:['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'],thou:'.',clouds:'Wolken',air:'Atmosfeer',lights:'Stadslichten',path:'Zonnebaan',nightLand:'Land bij nacht',moonlight:'Maanlicht',
   credClouds:'Wolken (IR 10,8 µm): bevat bewerkte',credData:'data',credLand:'Land: NASA Blue Marble, december 2004. Maan: NASA LRO. Stadslichten en reliëf',credEnd:'bewerkt',
   canvas:'3D-wereldbol met het actuele zonlicht en de actuele bewolking. Draaien met de pijltjestoetsen, zoomen met plus en min.',
   noStart:'De wereldbol kon niet starten. Herlaad de pagina om het opnieuw te proberen.',noGl:'Deze browser heeft geen WebGL2, en dat is nodig voor de wereldbol.',noLoad:e=>`De wereldbol kon niet laden (${e}). Herlaad de pagina om het opnieuw te proberen.`,
@@ -137,6 +144,7 @@ function setLang(code){
   L=TEXT[code];document.documentElement.lang=code;document.title=L.title;
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L[e.dataset.t]);
   document.getElementById('c').setAttribute('aria-label',L.canvas);
+  document.getElementById('tb').setAttribute('aria-label',L.back);document.getElementById('tn').setAttribute('aria-label',L.next);
   const b=document.getElementById('lang');b.textContent=L.other;b.lang=L.otherCode;
 }
 {let saved;try{saved=localStorage.getItem('earth-lang')}catch{}
@@ -575,37 +583,40 @@ function flight(){
 }
 const cls=(k,on)=>document.body.classList.toggle(k,on);
 function caption(){
-  if(!trip?.leg)return;const {n}=trip.leg,h=Math.asin(trip.look.dot(sun))/rad;
-  $('cap').firstChild.textContent=n[L===TEXT.nl?1:0];$('cap').lastChild.textContent=n[0]==='Sunrise'?'':L.lit[h>-.83?0:h>-14?1:2];
+  if(!trip?.list.length)return;const g=trip.list[trip.i],{n}=g,h=Math.asin(trip.look.dot(sun))/rad;
+  $('cap').querySelector('b').textContent=n[L===TEXT.nl?1:0];$('cap').querySelector('span').textContent=n[0]==='Sunrise'||g!==trip.leg?'':L.lit[h>-.83?0:h>-14?1:2];
 }
-function startTrip(){
-  if(trip||!uploads.day)return;
+function startTrip(auto){
+  if(trip||!uploads.day)return;const back=home||fly||mode==='moon'?null:cam.position.clone(); // a view the visitor chose comes back afterwards
   if(mode==='moon'){mode='';cls('mm',false)}
   fly=null;home=track=false;ctl.enabled=false;point=null;
-  trip={count:0,seen:new Set,leg:null,look:new THREE.Vector3(1,0,0),last:performance.now(),wait:FADE,path:path.visible,dpr:R.getPixelRatio(),slow:0,n:0};
-  for(const k of['trip','intro','dim'])cls(k,true);setTimeout(()=>cls('intro',false),9000);
-  try{sessionStorage.setItem('earth-trip','1')}catch{}
-  navigator.wakeLock?.request('screen').then(l=>trip?trip.lock=l:l.release()).catch(()=>{});
+  trip={back,count:0,list:[],i:-1,seen:new Set,leg:null,look:new THREE.Vector3(1,0,0),last:performance.now(),wait:0,path:path.visible,dpr:R.getPixelRatio(),slow:0,n:0};
+  for(const k of['trip','intro'])cls(k,true);hop(1);setTimeout(()=>cls('intro',false),9000);
+  if(!auto)navigator.wakeLock?.request('screen').then(l=>trip?trip.lock=l:l.release()).catch(()=>{});
 }
 function stopTrip(){
-  if(!trip||trip.stop)return;trip.stop=true;trip.wait=FADE;cls('dim',true);cls('named',false);cls('intro',false);
-  try{sessionStorage.removeItem('earth-trip')}catch{}trip.lock?.release().catch(()=>{});
+  if(!trip||trip.stop)return;trip.stop=true;trip.wait=FADE;cls('dim',true);cls('intro',false);
+  trip.lock?.release().catch(()=>{});
 }
 function endTrip(){
-  const {path:on,dpr}=trip;trip=null;path.visible=on;if(R.getPixelRatio()!==dpr)R.setPixelRatio(dpr);
-  cls('trip',false);cls('dim',false);ctl.enabled=true;go('home',true);size();tick();
+  const {path:on,dpr,back}=trip;trip=null;path.visible=on;if(R.getPixelRatio()!==dpr)R.setPixelRatio(dpr);
+  for(const k of['trip','dim','quick','named','awake'])cls(k,false);ctl.enabled=true;go('home',true);size();if(back){cam.position.copy(back);home=false;ctl.update()}active();tick();
 }
-function skip(){if(trip?.leg&&!trip.stop&&!(trip.wait>0)){trip.wait=FADE;cls('dim',true);cls('named',false)}}
+// Next (1) or previous (-1) flight. Flights already made are kept, so that you can go back to them
+function hop(d,quick){
+  if(!trip||trip.stop||trip.i+d<0)return;trip.i+=d;while(trip.list.length<=trip.i)trip.list.push(flight());
+  if(!(trip.wait>0))trip.wait=quick?.65:FADE;cls('quick',!!quick);cls('dim',true);cls('named',true);$('tb').disabled=!trip.i;caption();
+}
 function travel(t){ // once per frame
   const real=(t-trip.last)/1000,dt=Math.min(real,.1);trip.last=t; // a hidden tab pauses the flight
   if(trip.wait>0&&(trip.wait-=dt)<=0){
     if(trip.stop){endTrip();return}
     if(!trip.leg){path.visible=false;size()}
-    trip.leg=flight();trip.fresh=true;cls('dim',false);
+    trip.leg=trip.list[trip.i];trip.leg.k=trip.leg.t=0;trip.fresh=true;cls('dim',false);
   }
   const g=trip.leg;if(!g)return;
   g.t+=dt;g.k+=dt*SPEED;
-  if(g.len-g.k<FADE*SPEED)skip();
+  if(g.len-g.k<FADE*SPEED&&!(trip.wait>0))hop(1);
   const up=turned(g.a,g.axis,g.k),ahead=new THREE.Vector3().crossVectors(g.axis,up);
   // Look down far enough to keep the horizon in the upper part of the picture, and drift slowly to the side
   const f=cam.fov*rad/2,down=Math.acos(1/(1+ALT))+f*.62,yaw=.2*Math.sin(g.t*.045+(trip.count%2?0:Math.PI)),to=ahead.clone().applyAxisAngle(up,yaw).multiplyScalar(Math.cos(down)).addScaledVector(up,-Math.sin(down));
@@ -613,16 +624,25 @@ function travel(t){ // once per frame
   cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(cam.position,cam.position.clone().add(to),turned(up,ahead,yaw*.25)));cam.updateMatrixWorld();
   const b=cam.position.dot(to),q=b*b-cam.position.lengthSq()+1;if(q>0)trip.look.copy(cam.position).addScaledVector(to,-b-Math.sqrt(q)).normalize();
   if(trip.fresh){trip.fresh=false;caption()}
-  cls('named',g.t>1.5&&g.t<14&&!(trip.wait>0));
+  cls('named',g.t<10||trip.wait>0);cls('awake',t-trip.moved<3000);
   // Too slow for a smooth flight: lower the resolution, one step at a time. If that doesn't help, the browser itself
   // limits the frame rate (low power mode), so go back and leave it
   if(g.t>2&&real<.5){trip.slow+=real;if(++trip.n===90){const p=R.getPixelRatio(),ms=trip.slow/90,set=v=>{R.setPixelRatio(v);size()};trip.slow=trip.n=0;
     if(trip.fixed);else if(trip.was&&ms>trip.was*.93){trip.fixed=true;set(Math.min(trip.dpr,p+.25))}else if(ms>.026&&p>1){trip.was=ms;set(Math.max(1,p-.25))}}}
   drawn=0;
 }
-$('tt').onclick=startTrip;
-addEventListener('pointerdown',e=>{if(trip&&!e.target.closest?.('a'))stopTrip()});
-addEventListener('keydown',e=>{if(!trip)return;if(e.key==='ArrowRight')skip();else if(['Escape','Enter',' '].includes(e.key))stopTrip();else return;e.preventDefault()});
+$('tt').onclick=()=>startTrip();
+// Start by itself after a while without input: ?idle=seconds, 0 is never. Off by default in the globe-only layout,
+// and for people who asked their system for less motion. Doesn't keep the screen awake, unlike a trip started by hand
+const IDLE=(()=>{const v=new URLSearchParams(location.search).get('idle');return v!==null&&v.trim()!==''&&isFinite(v)?(+v>0?Math.max(5,+v):0):CARD||still.matches?0:30})();
+let lastInput=performance.now();const active=()=>lastInput=performance.now();
+for(const e of['pointerdown','pointermove','pointerup','wheel','keydown','input'])addEventListener(e,active,{passive:true,capture:true});
+document.addEventListener('visibilitychange',active);
+const idle=()=>{if(IDLE&&!trip&&!document.hidden&&performance.now()-lastInput>IDLE*1e3)startTrip(true)};
+$('tb').onclick=()=>hop(-1,1);$('tn').onclick=()=>hop(1,1);
+addEventListener('pointerdown',e=>{if(trip&&!e.target.closest?.('a,#cap'))stopTrip()}); // near misses of the arrows don't stop it
+addEventListener('pointermove',e=>{if(trip&&e.pointerType==='mouse')trip.moved=performance.now()});
+addEventListener('keydown',e=>{if(!trip)return;if(e.key==='ArrowRight')hop(1,1);else if(e.key==='ArrowLeft')hop(-1,1);else if(e.key==='Escape'||['Enter',' '].includes(e.key)&&!e.target.closest?.('button'))stopTrip();else return;e.preventDefault()});
 const views={home:()=>HOME,sun:s=>[s.lat*.6,s.lon+12],term:s=>[14,s.lon+68],night:s=>[-s.lat,s.lon+165],moon:moonView};
 function go(name,now){
   const [la,lo]=views[name](subsolar(Date.now())),b=dir(la,lo),toMoon=name==='moon',far=toMoon||mode==='moon';
@@ -789,8 +809,8 @@ try{
   const m=x.getImageData(0,0,CW,CH).data;landMask=new Uint8Array(CW*CH);for(let i=0;i<landMask.length;i++)landMask[i]=m[i*4+1];
   setClouds(analyse(await bitmap(blobs.cloud)),Date.parse(META.time),false);
   go('home',true);$('load').remove();
-  {let on=new URLSearchParams(location.search).has('trip');try{on=on||sessionStorage.getItem('earth-trip')==='1'}catch{}if(on)startTrip()} // also carries on after a reload
-  detail();setInterval(tick,1000);frame();
+  {let on=new URLSearchParams(location.search).has('trip');try{on=on||sessionStorage.getItem('earth-trip')==='1';sessionStorage.removeItem('earth-trip')}catch{}if(on)startTrip()} // or carry on after the page updated itself
+  detail();setInterval(()=>{tick();idle()},1000);active();frame();
   file('moon1').then(b=>build('moon',TIER.moon[0],()=>b)).then(b=>{show('moon',b);moon.visible=true;$('moon').hidden=false;place()}).catch(()=>{});
   (async()=>{await sharpen('day').catch(()=>{});await sharpen('surf').catch(()=>{});await sharpen('night').catch(()=>{})})();
   (async()=>{await refresh();if(!live)await locked(()=>sharpenClouds().catch(()=>{}));schedule()})();
@@ -808,9 +828,10 @@ async function checkVersion(){
     const page=await (await fetch(location.href,{cache:'reload'})).text();
     if(!page.includes(`const BUILD='${build}'`))return;           // page not rolled out yet: next round
     if(!document.hidden&&performance.now()-touched<6e4)return;    // someone is using it: next round
+    if(trip&&!trip.stop)try{sessionStorage.setItem('earth-trip','1')}catch{}
     location.reload();
   }catch{}
 }
 if(BUILD!=='dev'){setInterval(checkVersion,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()})}
-window.__earth={trip:()=>trip,startTrip,stopTrip,skip,HOP,checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard,moon,moonAt,setMoon};
+window.__earth={trip:()=>trip,startTrip,stopTrip,hop,HOP,checkVersion,cam,go,subsolar,ctl,redraw:()=>drawn=0,cloud:()=>cloudAlpha,uploads,work,refresh,guard,moon,moonAt,setMoon};
 </script></body></html>

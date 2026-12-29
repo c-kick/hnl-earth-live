@@ -22,7 +22,7 @@ The Earth as it is lit at this moment, with live clouds, as an interactive globe
 - **Sun's path:** dashed line along the latitude where the sun passes straight overhead today, with a marker at its current position. Can be switched off.
 - **Moonlight:** lights the night side from the Moon's true direction, scaled by its phase, so there is none where the Moon is down or near new moon. Much brighter than in reality. Has a slider.
 - **Land at night:** a slider that lifts the dark side so that coastlines stand out. Not physical; 0 is the realistic look.
-- **Trip:** slow flights at low altitude with a tilted horizon, like the space screensavers on an Apple TV. The first one passes over your start location, then a sunrise, then about twenty regions in random order, all with the current light and clouds. Some places are only visited by day. Tap or press Esc to stop, or the right arrow key for the next flight.
+- **Trip:** slow flights at low altitude with a tilted horizon, like the space screensavers on an Apple TV. The first one passes over your start location, then a sunrise, then about twenty regions in random order, all with the current light and clouds. Some places are only visited by day. The arrows at the bottom, or the arrow keys, go to the next or previous flight. Tap anywhere else or press Esc to stop. Starts by itself after 30 seconds without input; `?idle` changes that.
 - **City lights:** sharp under clear sky, a dimmer blurred glow under cloud. The lights are a static map; only the cloud over them is live.
 - **Loading:** a small texture set first, then sharper ones in the background.
 
@@ -46,6 +46,7 @@ This works in anything that can show a web page: a website, a dashboard, a kiosk
 | `#lat=48.9&lon=2.4` | Start location in decimal degrees, south and west negative. Default: the Netherlands |
 | `?globe` | Only the globe and the credits, without controls and readouts. For small spaces |
 | `?trip` | Start in Trip mode, for example for a wall display |
+| `?idle=30` | Seconds without input before a trip starts by itself, at least 5; 0 is never. Default: 30, or never with `?globe` and for visitors whose system asks for reduced motion |
 | `?lang=en` | `en` or `nl`. Default: the browser's language |
 | `?moonlight=40` | Moonlight on the night side, 0 to 100 |
 | `?night=10` | Extra light on land at night, 0 to 100. With 0 for both, the night is realistically dark |
@@ -81,6 +82,7 @@ All optional, and also available in the visual editor.
 | `latitude`, `longitude` | | Centre on a fixed place; goes before `entity` |
 | `view` | `auto` | `full` (with controls), `globe` (globe only) or `auto`: controls from 700 px wide |
 | `moonlight`, `night` | | Slider values, 0 to 100 |
+| `idle` | `30` | Seconds without input before a trip starts, 0 is never. In the globe-only layout the default is never |
 | `language` | | `nl` or `en` |
 | `aspect_ratio` | `1` | For example `16:9`; ignored in Panel and Sections views, where the card fills its space |
 
