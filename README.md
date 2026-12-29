@@ -4,6 +4,13 @@ The Earth as it is lit at this moment, with live clouds, as an interactive globe
 
 **[Open the globe](https://c-kick.github.io/hnl-earth-live/)**
 
+[![The globe centred on Europe with day, night, clouds and city lights, a sidebar with controls, and the Moon at the top right](docs/overview.jpg)](https://c-kick.github.io/hnl-earth-live/)
+
+| | |
+|---|---|
+| ![City lights of the US East Coast at night, with dawn on the horizon](docs/trip-us-east-coast.jpg)<br>Trip: the US East Coast before dawn | ![The Mediterranean by day, with clouds and their shadows](docs/trip-mediterranean.jpg)<br>Trip: the Mediterranean by day |
+| ![The sun rising over the dark Earth behind a thin blue and orange atmosphere](docs/trip-sunrise.jpg)<br>Trip: sunrise from orbit | ![Earth and the Moon side by side, with the sun's path as a dashed line](docs/moon.jpg)<br>Earth and Moon together, to scale |
+
 - [What it shows](#what-it-shows)
 - [Use it](#use-it)
 - [URL options](#url-options)
@@ -36,6 +43,8 @@ The Earth as it is lit at this moment, with live clouds, as an interactive globe
 <iframe src="https://c-kick.github.io/hnl-earth-live/?globe#lat=48.9&lon=2.4"
   title="Earth right now" style="width:100%;aspect-ratio:1;border:0"></iframe>
 ```
+
+<img src="docs/globe-only.jpg" width="380" alt="The globe-only layout: just the Earth and the credits, here at the line between day and night">
 
 This works in anything that can show a web page: a website, a dashboard, a kiosk or a digital sign. If you sandbox the iframe, allow at least `allow-scripts allow-same-origin`. It needs a browser with WebGL2.
 
@@ -128,7 +137,7 @@ The code is available under the [MIT licence](LICENSE): use it for anything, als
 
 The images are not covered by that licence and have their own terms. The page shows the credits they ask for at the bottom, so please leave those in place.
 
-- Clouds: contains modified EUMETSAT data 2026. That goes for the live scans and for the bundled one in `site/t/cloud*.jpg` (26 December 2026, 09:00 UTC). The [EUMETSAT data policy](https://www.eumetsat.int/media/45173) applies.
+- Clouds: contains modified EUMETSAT data 2026. That goes for the live scans and for the bundled one in `site/t/cloud*.jpg` (26 December 2026, 09:00 UTC), which the screenshots in `docs/` also show. The [EUMETSAT data policy](https://www.eumetsat.int/media/45173) applies.
 - Land: NASA Blue Marble Next Generation, December 2004.
 - Moon: NASA CGI Moon Kit (LRO LROC and LOLA), brightness and elevation combined.
 - City lights, relief and water mask: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0, through the three.js examples; resized and recombined.
