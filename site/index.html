@@ -302,6 +302,20 @@ vec2 uvOf(vec3 d){return vec2(atan(-d.z,d.x)/(2.*PI)+.5,.5-asin(clamp(d.y,-1.,1.
 const float TOP=.0075; // height of the cloud tops for shadows: about 48 km. Exaggerated 4 to 5 times, or shadows would be a pixel or two wide
 const float GLOW=.0065; // blur radius in Earth radii, about 40 km
 float opac(float v,vec3 b){b.z*=1.-smoothstep(.88,.95,v);float t=clamp((v*255.-b.x)/b.y,0.,1.);return pow(t*t*(3.-2.*t),.72)*b.z;}
+// Shadow at N of the cloud layer, for light from direction T along the ground, reaching a distance len.
+// A continuous sweep: steps of about two cloud pixels, each blurred over its own length, so that no
+// separate copies of the cloud show. x: shadow, y: how far cloud there rises above cloud c here
+// (colder in infrared = higher)
+vec2 shadow(vec3 N,vec3 T,vec3 E,vec3 Nn,float cl,float len,float c,vec3 b,vec2 dx,vec2 dy){
+  float px=max(cpx.x*6.2832,max(length(dx),length(dy))*3.);
+  int n=int(clamp(ceil(len/(px*2.)),2.,14.));float st=len/float(n),k=max(cl,.15);
+  vec2 along=vec2(dot(T,E)/(2.*PI*k),-dot(T,Nn)/PI),cross_=vec2(-along.y*.5/k,along.x*2.*k); // one Earth radius on the ground, in uv
+  vec2 o=vec2(0);
+  for(int i=0;i<n;i++){float d=(float(i)+.5)*st,f=d/len;
+    float v=textureGrad(cloud,uvOf(normalize(N+T*d)),along*max(st*1.5,px),cross_*max(px,d*.16)).r;
+    float a=opac(v,b);o=max(o,vec2(a*(1.1-.45*f),a-c-.35*f));}
+  return vec2(min(o.x,1.),o.y);
+}
 void main(){
   vec3 N=normalize(p),V=normalize(cameraPosition-p);
   vec2 uv=uvOf(N);
@@ -331,13 +345,7 @@ void main(){
   float v0=textureGrad(cloud,uv,dx,dy).r,vE=textureGrad(cloud,uv+vec2(q.x,0),dx,dy).r,vW=textureGrad(cloud,uv-vec2(q.x,0),dx,dy).r;
   float vN=textureGrad(cloud,uv-vec2(0,q.y),dx,dy).r,vS=textureGrad(cloud,uv+vec2(0,q.y),dx,dy).r;
   float c=opac((v0*4.+vE+vW+vN+vS)/8.,b)*kc; // light smoothing hides the scan's stepped grey levels
-  // Shadow: look towards the sun at four heights in the cloud layer, softer with distance.
-  // over: how far cloud there rises above the cloud here (colder in infrared = higher)
-  float sh=0.,over=0.;
-  if(kc>0.&&mu>-.05)for(int i=1;i<=4;i++){float f=float(i)*.25;vec2 w=vec2(slant*f*.22);
-    float o=opac(textureGrad(cloud,uvOf(normalize(N+T*slant*f)),dx+vec2(w.x/(2.*PI*max(cl,.15)),0.),dy+vec2(0.,w.y/PI)).r,b)*kc;
-    sh=max(sh,o*(1.1-.35*f));over=max(over,o-c-.35*f);}
-  sh=min(sh,1.);
+  vec2 shade=kc>0.&&mu>-.05?shadow(N,T,E,Nn,cl,slant,c,b,dx,dy):vec2(0);float sh=shade.x*kc,over=shade.y;
   // relief is scaled to a fixed ground distance, so it looks the same in every tier
   float cx=(opac(vE,b)-opac(vW,b))*min(2.,.00049/q.x),cy=(opac(vN,b)-opac(vS,b))*min(2.,.00098/q.y);
   vec3 Nc=normalize(N-kc*.55*(E*cx/max(cl,.3)+Nn*cy));
@@ -360,7 +368,7 @@ void main(){
   float mm=dot(N,toMoon),mk=km*(1.-shine)*dark*smoothstep(-.02,.1,mm);
   if(mk>.001){
     vec3 ML=vec3(.60,.78,1.)*.34*mk,Tm=normalize(toMoon-N*mm+1e-5);
-    float far=min(sqrt(max(1.-mm*mm,0.))/max(mm,.12),4.5)*TOP*.6,ms=opac(textureGrad(cloud,uvOf(normalize(N+Tm*far)),dx*1.5,dy*1.5).r,b)*kc;
+    float far=min(sqrt(max(1.-mm*mm,0.))/max(mm,.12),4.5)*TOP*.6,ms=kc>0.?shadow(N,Tm,E,Nn,cl,far,c,b,dx,dy).x*kc:0.;
     vec3 Hm=normalize(toMoon+V);float hn=max(dot(N,Hm),0.),nm=max(mm,0.);
     float Dm=a2/(PI*pow(hn*hn*(a2-1.)+1.,2.)),Fm=.02+.98*pow(1.-max(dot(Hm,V),0.),5.),Gm=nm*nv/((nm+sqrt(a2+(1.-a2)*nm*nm))*(nv+sqrt(a2+(1.-a2)*nv*nv))+1e-4)*4.;
     col+=ML*(1.-.75*ms)*(alb*max(dot(Ns,toMoon),0.)+vec3(.028,.05,.085)*nm+water*Dm*Fm*Gm/(4.*nv)*PI*.42);
