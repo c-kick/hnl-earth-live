@@ -298,6 +298,7 @@ vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix
 fragmentShader:common+`
 varying vec3 p;uniform vec3 sun;uniform sampler2D day,night,surf,cloud,base;uniform float kc,ka,kl,kn;uniform vec2 cpx;
 vec2 uvOf(vec3 d){return vec2(atan(-d.z,d.x)/(2.*PI)+.5,.5-asin(clamp(d.y,-1.,1.))/PI);}
+const float TOP=.0075; // height of the cloud tops for shadows: about 48 km. Exaggerated 4 to 5 times, or shadows would be a pixel or two wide
 const float GLOW=.0065; // blur radius in Earth radii, about 40 km
 float opac(float v,vec3 b){b.z*=1.-smoothstep(.88,.95,v);float t=clamp((v*255.-b.x)/b.y,0.,1.);return pow(t*t*(3.-2.*t),.72)*b.z;}
 void main(){
@@ -325,24 +326,30 @@ void main(){
   float bl=mix(86.+34.*min(1.,lat*lat),bt.r*255.,land);
   vec3 b=vec3(bl+5.+9.*land,72.-6.*land,bt.g);
   vec3 T=normalize(sun-N*mu+1e-5);
-  float slant=min(sqrt(max(1.-mu*mu,0.))/max(mu,.12),6.)*.0016;
+  float slant=min(sqrt(max(1.-mu*mu,0.))/max(mu,.12),4.5)*TOP;
   float v0=textureGrad(cloud,uv,dx,dy).r,vE=textureGrad(cloud,uv+vec2(q.x,0),dx,dy).r,vW=textureGrad(cloud,uv-vec2(q.x,0),dx,dy).r;
   float vN=textureGrad(cloud,uv-vec2(0,q.y),dx,dy).r,vS=textureGrad(cloud,uv+vec2(0,q.y),dx,dy).r;
   float c=opac((v0*4.+vE+vW+vN+vS)/8.,b)*kc; // light smoothing hides the scan's stepped grey levels
-  float sh=opac(textureGrad(cloud,uvOf(normalize(N+T*slant)),dx,dy).r,b)*kc;
+  // Shadow: look towards the sun at four heights in the cloud layer, softer with distance.
+  // over: how far cloud there rises above the cloud here (colder in infrared = higher)
+  float sh=0.,over=0.;
+  if(kc>0.&&mu>-.05)for(int i=1;i<=4;i++){float f=float(i)*.25;vec2 w=vec2(slant*f*.22);
+    float o=opac(textureGrad(cloud,uvOf(normalize(N+T*slant*f)),dx+vec2(w.x/(2.*PI*max(cl,.15)),0.),dy+vec2(0.,w.y/PI)).r,b)*kc;
+    sh=max(sh,o*(1.1-.35*f));over=max(over,o-c-.35*f);}
+  sh=min(sh,1.);
   // relief is scaled to a fixed ground distance, so it looks the same in every tier
   float cx=(opac(vE,b)-opac(vW,b))*min(2.,.00049/q.x),cy=(opac(vN,b)-opac(vS,b))*min(2.,.00098/q.y);
   vec3 Nc=normalize(N-kc*.55*(E*cx/max(cl,.3)+Nn*cy));
   vec3 sky=vec3(.10,.17,.32)*smoothstep(-.16,.35,mu)*.32*ka;
   float lit=max(dot(Ns,sun),0.)*smoothstep(-.02,.05,mu);
-  vec3 col=alb*(S*lit*(1.-.72*sh)+sky);
+  vec3 col=alb*(S*lit*(1.-.9*sh)+sky*(1.-.45*sh));
   // sun glint: GGX with sea-state roughness
   vec3 H=normalize(sun+V);float nh=max(dot(N,H),0.),nv=max(dot(N,V),.03),nl=max(mu,0.),a2=.0075;
   float D=a2/(PI*pow(nh*nh*(a2-1.)+1.,2.)),F=.02+.98*pow(1.-max(dot(H,V),0.),5.);
   float G=nl*nv/((nl+sqrt(a2+(1.-a2)*nl*nl))*(nv+sqrt(a2+(1.-a2)*nv*nv))+1e-4)*4.;
   col+=water*S*D*F*G/(4.*nv)*PI*.42*(1.-sh);
   float lc=max(dot(Nc,sun),0.)*.8+max(mu,0.)*.2;
-  vec3 cc=(S*lc*smoothstep(-.03,.06,mu)*1.12+sky*1.5);
+  vec3 cc=(S*lc*(1.-.6*smoothstep(0.,.55,over))*smoothstep(-.03,.06,mu)*1.12+sky*1.5);
   float dark=1.-smoothstep(-.13,.02,mu);
   float g=textureGrad(night,uv,dx,dy).r;g*=g;
   col+=vec3(1.,.62,.28)*pow(g,1.15)*2.6*dark*kl*(1.-.8*smoothstep(0.,.7,c)); // direct view of the lamps, lost first
@@ -358,13 +365,13 @@ void main(){
     for(int i=0;i<13;i++){float k=i==0?0.:i<7?.7:1.5,a=float(i)*1.0471976+(i<7?0.:.5236),v=textureGrad(night,uv+bl*k*vec2(cos(a),sin(a)),gx,gy).r,f=exp(-k*k);sum+=v*v*f;w+=f;}
     cc+=vec3(1.,.66,.36)*(sum/w)*mix(3.,1.1,c)*dark*kl;
   }
-  gl_FragColor=vec4(mix(col,cc,c*.95*(1.-.55*kn*dark)),1.);
+  gl_FragColor=vec4(mix(col,cc,c*.95*(1.-.55*kn*dark)),1.-.42*sh*(1.-c)*smoothstep(-.02,.1,mu)); // alpha: how much light the air above still gets, see air
 }`}));
 scene.add(earth);
 
 // Single-scattering atmosphere: Rayleigh + Mie + ozone, premultiplied over the surface
 const air=new THREE.Mesh(new THREE.SphereGeometry(1.033,192,96),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,
-blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+blending:THREE.CustomBlending,blendSrc:THREE.DstAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor, // DstAlpha: air in a cloud's shadow is dimmer
 vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:common+`
 varying vec3 p;uniform vec3 sun;
@@ -411,9 +418,9 @@ function setMoon(ms){
 }
 
 // Sun disc and glare
-const disc=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+const disc=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,
 vertexShader:`varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`varying vec2 u;void main(){float r=length(u);float g=max(0.,1.-r);gl_FragColor=vec4(vec3(1.,.95,.86)*(30.*smoothstep(.024,.018,r)+.0035/(r*r+.0016)*g*g),1.);}`}));
+fragmentShader:`varying vec2 u;void main(){float r=length(u);float g=max(0.,1.-r);gl_FragColor=vec4(vec3(1.,.95,.86)*(30.*smoothstep(.024,.018,r)+.0035/(r*r+.0016)*g*g),0.);}`}));
 scene.add(disc);
 let stars;
 { // star field (decorative)
