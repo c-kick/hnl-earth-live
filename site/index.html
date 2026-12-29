@@ -364,7 +364,10 @@ void main(){
   float dark=1.-smoothstep(-.13,.02,mu);
   float g=textureGrad(night,uv,dx,dy).r;g*=g;
   col+=vec3(1.,.62,.28)*pow(g,1.15)*2.6*dark*kl*(1.-.8*smoothstep(0.,.7,c)); // direct view of the lamps, lost first
-  col+=(alb+.004)*vec3(.55,.75,1.)*.010*dark; // faint night ambience, so land stays legible
+  // Bare ground is some 20 times darker than snow. At night that hid snow-free coasts, so that their city lights seemed to
+  // float at sea. A narrower range keeps the whole coastline visible
+  float al=max(dot(alb,vec3(.3,.5,.2)),.004);vec3 nalb=mix(alb,mix(alb/al,vec3(1.),.65)*.72*pow(al,.25),land);
+  col+=(nalb+.004)*vec3(.55,.75,1.)*.010*dark; // faint night ambience, so land stays legible
   cc+=vec3(.55,.72,1.)*(.0042+.028*kn)*dark;
   // Moonlight: true direction and phase, far brighter than in reality. None where the Moon is below the horizon
   float mm=dot(N,toMoon),mk=km*(1.-shine)*dark*smoothstep(-.02,.1,mm);
@@ -373,7 +376,7 @@ void main(){
     float far=min(sqrt(max(1.-mm*mm,0.))/max(mm,.12),4.5)*TOP*.6,ms=kc>0.?shadow(N,Tm,E,Nn,cl,far,c,b,dx,dy).x*kc:0.;
     vec3 Hm=normalize(toMoon+V);float hn=max(dot(N,Hm),0.),nm=max(mm,0.);
     float Dm=a2/(PI*pow(hn*hn*(a2-1.)+1.,2.)),Fm=.02+.98*pow(1.-max(dot(Hm,V),0.),5.),Gm=nm*nv/((nm+sqrt(a2+(1.-a2)*nm*nm))*(nv+sqrt(a2+(1.-a2)*nv*nv))+1e-4)*4.;
-    col+=ML*(1.-.75*ms)*(alb*max(dot(Ns,toMoon),0.)+vec3(.028,.05,.085)*nm+water*Dm*Fm*Gm/(4.*nv)*PI*.42);
+    col+=ML*(1.-.75*ms)*(nalb*max(dot(Ns,toMoon),0.)+vec3(.028,.05,.085)*nm+water*Dm*Fm*Gm/(4.*nv)*PI*.42);
     cc+=ML*1.05*(max(dot(Nc,toMoon),0.)*.8+nm*.2);
   }
   // "Land at night" slider: not physical, a slate blue lift of the land so that coastlines stand out
